@@ -93,7 +93,7 @@ If time is short, read only **P2, P4, P7, P9, P10 and P11** (slices A, D, E), be
 ## 5. How to verify rather than trust
 
 ```
-python3 -m unittest discover -s tests -t .            # about 60-70 s, ~600 tests
+python3 -m unittest discover -s tests -t .            # about 2.5 minutes, 886 tests (10 skipped)
 ALETHEA_SLOW_TESTS=1 python3 -m unittest discover -s tests -t .   # adds the slow benchmarks
 ```
 - CI runs the suite on Python 3.9, 3.11, 3.13 and 3.14, plus a `package` job that builds the wheel, installs it into a clean venv and exercises the installed commands.

@@ -74,7 +74,7 @@ It is pattern based and best-effort:
 
 There is no TLS. Over TCP the token and all memory text travel in plaintext, which is why the daemon binds loopback by default and the Docker file publishes `127.0.0.1` only. `ALETHEA_ALLOW_REMOTE_TOKEN=1` sends the token in plaintext to a non-loopback host: use an SSH tunnel or VPN. In container mode the token is an environment variable, visible to anyone who can run `docker inspect` (effectively root on the host); see [docker.md](../guides/docker.md).
 
-The autostarted daemon and the hook/MCP commands run `python -I` so a project directory containing a fake `alethea/` package is never imported (`tests/test_poisoned_cwd.py`). The Docker image runs as uid 10001 with a read-only root filesystem, all capabilities dropped and `no-new-privileges`.
+The autostarted daemon and the hook/MCP commands run `python -I` (the detached export child of the SessionEnd hook runs with its working directory and `PYTHONPATH` set to the package root instead) so a project directory containing a fake `alethea/` package is never imported (`tests/test_poisoned_cwd.py`). The Docker image runs as uid 10001 with a read-only root filesystem, all capabilities dropped and `no-new-privileges`.
 
 ## 6. Consent for remote calls
 

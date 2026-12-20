@@ -102,7 +102,7 @@ Why the deferred imports exist:
 
 ### Old section numbers (`T§n`)
 
-Other documents (the spec, ADRs, `lessons.md`, `plan.md`, code docstrings) cite the owner's pre-build plan as `T§n`. Those numbers refer to the old layout of this file. Map:
+Other documents (the spec, ADRs, `lessons.md`, `plan.md`, code docstrings) cite the owner's pre-build plan as `T§n`. Those numbers refer to the old layout of this file. The original plan text is kept in git history: `git show fde7c36:docs/architecture/technical-details.md`. Map:
 
 | Old reference | Topic | Now |
 |---|---|---|
@@ -219,7 +219,7 @@ Shutdown: set the stop event; `shutdown(SHUT_RDWR)` on the listeners so a blocke
 
 ### Wire protocol
 
-One request per line: a UTF-8 JSON object `{"verb": "<name>", "token": "<tcp only>", ...params}` terminated by `\n`. One reply per line: a JSON object with `"ok": true|false`, compact separators, `NaN`/`Infinity` replaced by `null`. A connection may carry any number of requests in sequence. Captured from a real daemon (`ALETHEA_HOME` in a temp directory, Unix socket; ids and times vary):
+One request per line: a UTF-8 JSON object `{"verb": "<name>", "token": "<tcp only>", ...params}` terminated by `\n`. One reply per line: a JSON object with `"ok": true|false`, compact separators, `NaN`/`Infinity` replaced by `null`. A connection may carry any number of requests in sequence. Protocol-level errors (`invalid json`, `request too large`, `read timeout`, `busy`) and failed TCP authentication close the connection after the reply. Captured from a real daemon (`ALETHEA_HOME` in a temp directory, Unix socket; ids and times vary):
 
 ```
 >> {"verb": "ping"}
@@ -289,7 +289,7 @@ Smaller limits are literal in the verbs: `role` 64 chars; `session_id` 256 on `s
 
 ### Configuration precedence
 
-`config.load_config`: defaults, then `<ALETHEA_HOME>/config.json` (only keys present in `DEFAULTS`; unknown keys ignored; a missing or invalid file is ignored), then environment. Booleans accept `1/true/yes/on`; integers that fail to parse fall back to the default. Keys in `DEFAULTS`: `ALETHEA_HOME`, `ALETHEA_EMBEDDER` (`hash`), `ALETHEA_EMBEDDER_LOAD_TIMEOUT` (120), `ALETHEA_EMBEDDER_TIMEOUT` (1.0), `ALETHEA_SLEEP_INTERVAL` (900), `ALETHEA_IDLE_SLEEP` (180), `ALETHEA_LLM_CONSOLIDATE` (false), `ALETHEA_LLM_API`, `ALETHEA_LLM_ALLOW_REMOTE`, `ALETHEA_LLM_URL`, `ALETHEA_LLM_MODEL`, `ALETHEA_LLM_PENDING_TTL` (259200), `ALETHEA_LLM_BUDGET` (5), `ALETHEA_LLM_DAILY_CAP` (50), `ALETHEA_LLM_TIMEOUT` (30). Everything else is read straight from the process environment and cannot be set in the file: `ALETHEA_TOKEN`, `ALETHEA_BIND`, `ALETHEA_PORT`, `ALETHEA_HOST`, `ALETHEA_CONTAINER`, `ALETHEA_ALLOW_REMOTE_TOKEN`, `ALETHEA_MAX_TURN_BYTES`, `ALETHEA_DEDUP_FTS_WINDOW`, `ALETHEA_HOOK_DEBUG`, `MNEMO_STRICT`, and the secrets and consent flags of the remote adapters (`ALETHEA_EMBEDDER_URL`, `ALETHEA_EMBEDDER_API_KEY`, `ALETHEA_EMBEDDER_ALLOW_REMOTE`, `ALETHEA_LLM_API_KEY`). `ALETHEA_LLM_API_KEY` is never in `DEFAULTS` and never copied into a config dict, status or log.
+`config.load_config`: defaults, then `<ALETHEA_HOME>/config.json` (only keys present in `DEFAULTS`; unknown keys ignored; a missing or invalid file is ignored), then environment. Booleans accept `1/true/yes/on` (`ALETHEA_ALLOW_REMOTE_TOKEN`, read by the client, accepts only `1/true/yes`); integers that fail to parse fall back to the default. Keys in `DEFAULTS`: `ALETHEA_HOME`, `ALETHEA_EMBEDDER` (`hash`), `ALETHEA_EMBEDDER_LOAD_TIMEOUT` (120), `ALETHEA_EMBEDDER_TIMEOUT` (1.0), `ALETHEA_SLEEP_INTERVAL` (900), `ALETHEA_IDLE_SLEEP` (180), `ALETHEA_LLM_CONSOLIDATE` (false), `ALETHEA_LLM_API`, `ALETHEA_LLM_ALLOW_REMOTE`, `ALETHEA_LLM_URL`, `ALETHEA_LLM_MODEL`, `ALETHEA_LLM_PENDING_TTL` (259200), `ALETHEA_LLM_BUDGET` (5), `ALETHEA_LLM_DAILY_CAP` (50), `ALETHEA_LLM_TIMEOUT` (30). Everything else is read straight from the process environment and cannot be set in the file: `ALETHEA_TOKEN`, `ALETHEA_BIND`, `ALETHEA_PORT`, `ALETHEA_HOST`, `ALETHEA_CONTAINER`, `ALETHEA_ALLOW_REMOTE_TOKEN`, `ALETHEA_MAX_TURN_BYTES`, `ALETHEA_DEDUP_FTS_WINDOW`, `ALETHEA_HOOK_DEBUG`, `MNEMO_STRICT`, and the secrets and consent flags of the remote adapters (`ALETHEA_EMBEDDER_URL`, `ALETHEA_EMBEDDER_API_KEY`, `ALETHEA_EMBEDDER_ALLOW_REMOTE`, `ALETHEA_LLM_API_KEY`). `ALETHEA_LLM_API_KEY` is never in `DEFAULTS` and never copied into a config dict, status or log.
 
 ### Verb table
 
@@ -832,7 +832,7 @@ Token handling: `ALETHEA_TOKEN`, else the file `<home>/token` (ignored with a st
 
 ### Hook watchdog and process isolation
 
-The hook starts a `threading.Timer` of `DEADLINE_S` = 2.0 s that calls `os._exit(0)`; it always exits 0, never 2; stdout is empty or exactly one JSON object; stderr is silent unless `ALETHEA_HOOK_DEBUG=1` (one line, no content); SIGTERM exits 0. Everything Alethea registers or spawns runs with `-I`: the hook and MCP commands written by the installers, the autostart bootstrap, and the SessionStart autostart child, so the current directory, `PYTHONPATH` and user site are not on `sys.path`.
+The hook starts a `threading.Timer` of `DEADLINE_S` = 2.0 s that calls `os._exit(0)`; it always exits 0, never 2; stdout is empty or exactly one JSON object; stderr is silent unless `ALETHEA_HOOK_DEBUG=1` (one line, no content); SIGTERM exits 0. Everything Alethea registers or spawns runs with `-I` (the hook and MCP commands written by the installers, the autostart bootstrap and the SessionStart autostart child), except the detached export child of the SessionEnd hook, which runs `python -m alethea.export` with its working directory and `PYTHONPATH` set to the package root. With `-I`, the current directory, `PYTHONPATH` and user site are not on `sys.path`.
 
 ### What happens when things fail
 

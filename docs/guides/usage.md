@@ -1,6 +1,6 @@
 # Usage guide
 
-How to install, run and operate Alethea day to day. Every command on this page was run from a built wheel in a clean virtual environment, with a throwaway `HOME` and `ALETHEA_HOME`, on Linux with Python 3.13. Where a command could not be run, the text says so. For the exhaustive list of verbs, tools and error strings see the [API reference](../reference/api.md); for every environment variable see [configuration](../reference/configuration.md).
+How to install, run and operate Alethea day to day. Every command on this page, except the `pipx` and `[local]` install lines and the Docker pointer, was run from a built wheel in a clean virtual environment, with a throwaway `HOME` and `ALETHEA_HOME`, on Linux with Python 3.13. Where a command could not be run, the text says so. For the exhaustive list of verbs, tools and error strings see the [API reference](../reference/api.md); for every environment variable see [configuration](../reference/configuration.md).
 
 Contents: [Install](#install) - [Where data lives](#where-data-lives) - [The daemon](#the-daemon) - [Saving and finding memories](#saving-and-finding-memories) - [Connecting a host](#connecting-a-host) - [Sync-back files](#sync-back-files) - [Other commands](#other-commands) - [Command and exit-code reference](#command-and-exit-code-reference) - [Troubleshooting](#troubleshooting) - [Upgrade, uninstall, remove data](#upgrade-uninstall-remove-data)
 
@@ -29,7 +29,7 @@ Everything is under one directory, `~/.alethea` by default, or whatever `ALETHEA
 | `alethea.sock` | the daemon's Unix socket (0600) |
 | `daemon.json`, `daemon.lock` | pid and address of the running daemon; the lock that allows only one daemon per directory |
 | `autostart.lock`, `autostart.stamp` | single-flight and cooldown for daemon autostart |
-| `token` | TCP token (0600), created only when a TCP listener is configured |
+| `token` | TCP token (0600). Created at daemon start if no `ALETHEA_TOKEN` is set and no file exists, even when no TCP listener is configured; only TCP clients use it |
 | `config.json` | optional; created by you |
 
 Use a separate `ALETHEA_HOME` for experiments: `export ALETHEA_HOME=/tmp/alethea-demo`. Nothing is encrypted at rest.
