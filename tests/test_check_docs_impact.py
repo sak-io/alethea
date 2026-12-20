@@ -73,6 +73,43 @@ class Evaluate(unittest.TestCase):
             r = G.evaluate(["alethea/encode.py"], False, [bad])
             self.assertFalse(r["ok"], bad)
 
+    def test_repeated_words_are_not_distinct_words(self):
+        for bad in ("Docs: not needed - xxxxx xxxxx xxxxx", "Docs: not needed - TBD TBD TBD TBD",
+                    "Docs: not needed - Same same SAME same"):
+            self.assertFalse(G.evaluate(["alethea/encode.py"], False, [bad])["ok"], bad)
+
+    def test_accepted_spellings_of_the_hatch(self):
+        reason = "internal rename inside one module, nothing documented moves"
+        variants = [
+            "Docs: not needed - " + reason,
+            "docs: NOT NEEDED - " + reason,
+            "   Docs: not needed - " + reason,
+            "\tDocs:  not needed  -  " + reason,
+            "Docs: not needed: " + reason,
+            "Docs: not needed \u2013 " + reason,   # en dash
+            "Docs: not needed \u2014 " + reason,   # em dash
+            "summary\r\n\r\nDocs: not needed - " + reason + "\r\n",   # CRLF
+        ]
+        for text in variants:
+            self.assertTrue(G.evaluate(["alethea/encode.py"], False, [text])["ok"], repr(text))
+
+    def test_rejected_spellings_of_the_hatch(self):
+        reason = "internal rename inside one module, nothing documented moves"
+        variants = [
+            "Docs: not needed \u2212 " + reason,          # Unicode minus
+            "- Docs: not needed - " + reason,              # bullet
+            "* Docs: not needed - " + reason,
+            "<!-- Docs: not needed - " + reason + " -->",  # HTML comment
+            "see Docs: not needed - " + reason,            # not at line start
+        ]
+        for text in variants:
+            self.assertFalse(G.evaluate(["alethea/encode.py"], False, [text])["ok"], repr(text))
+
+    def test_a_deleted_or_unchanged_document_does_not_satisfy(self):
+        r = G.evaluate(["alethea/cortex.py", "docs/architecture/technical-details.md",
+                        "docs/architecture/status.md"], False, [""], satisfying=["alethea/cortex.py"])
+        self.assertFalse(r["ok"])
+
     def test_template_comment_does_not_count(self):
         body = "<!-- write: %s -->\nDocs: updated" % GOOD
         self.assertFalse(G.evaluate(["alethea/encode.py"], False, [body])["ok"])
@@ -112,6 +149,7 @@ class GuidanceIsInPlace(unittest.TestCase):
         self.assertIn("scripts/check_docs_impact.py", ci)
         self.assertIn("pull_request", ci)
         self.assertIn("fetch-depth: 0", ci)
+        self.assertIn("edited", ci)  # editing the description re-runs the gate
 
 
 @unittest.skipUnless(shutil.which("git"), "git is required")
@@ -183,6 +221,30 @@ class AgainstGit(unittest.TestCase):
         self.write("alethea/cli.py", "x = 3\n")
         self.commit("tidy\n\n" + GOOD)
         self.assertEqual(self.run_gate("")[0], 0)
+
+    def test_a_deleted_document_does_not_satisfy(self):
+        self.write("alethea/cli.py", "x = 2\n")
+        self.git("rm", "-q", "docs/reference/api.md", "docs/guides/usage.md", "docs/architecture/status.md")
+        self.commit("change cli, delete its docs")
+        code, out = self.run_gate()
+        self.assertEqual(code, 1, out)
+        self.assertIn("MISSING", out)
+
+    def test_a_whitespace_only_edit_does_not_satisfy(self):
+        self.write("alethea/cli.py", "x = 2\n")
+        self.write("docs/reference/api.md", "  api  \n\n\n")      # re-indented, extra blank lines
+        self.write("docs/guides/usage.md", "usage\r\n")            # line endings only
+        self.write("docs/architecture/status.md", "status\n\n")
+        self.commit("change cli, touch docs without changing them")
+        code, out = self.run_gate()
+        self.assertEqual(code, 1, out)
+
+    def test_a_real_edit_next_to_whitespace_noise_satisfies(self):
+        self.write("alethea/cli.py", "x = 2\n")
+        self.write("docs/reference/api.md", "api\nnew sentence\n")
+        self.write("docs/architecture/status.md", "status\nnote\n")
+        self.commit("change cli with docs")
+        self.assertEqual(self.run_gate()[0], 0)
 
     def test_short_reason_fails(self):
         self.write("alethea/cli.py", "x = 2\n")

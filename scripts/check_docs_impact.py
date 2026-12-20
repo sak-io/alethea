@@ -10,7 +10,7 @@ changed. Exit 0: nothing to do or everything covered. Exit 2: could not read the
 Escape hatch, for changes that really need no documentation (a refactor, a comment, an internal rename):
 a line
 
-    Docs: not needed - <reason of at least 20 characters, three words or more>
+    Docs: not needed - <reason of at least 20 characters and 3 distinct words>
 
 in the pull request body (environment variable PR_BODY) or in any commit message of the range. A bare
 "Docs: not needed" or a reason that is a placeholder fails. This script only checks that SOME mapped document
@@ -85,8 +85,8 @@ def weak_reason(reason):
         return "it is a placeholder"
     if len(reason) < MIN_REASON_CHARS:
         return "the reason has %d characters, at least %d are required" % (len(reason), MIN_REASON_CHARS)
-    if len(reason.split()) < MIN_REASON_WORDS:
-        return "the reason needs at least %d words" % MIN_REASON_WORDS
+    if len({w.lower() for w in reason.split()}) < MIN_REASON_WORDS:
+        return "the reason needs at least %d distinct words" % MIN_REASON_WORDS
     return None
 
 
@@ -94,7 +94,7 @@ def find_escape(texts):
     """(reason, None) for the first acceptable escape line, else (None, [problems])."""
     problems = []
     for text in texts:
-        for m in ESCAPE.finditer(HTML_COMMENT.sub("", text or "")):
+        for m in ESCAPE.finditer(HTML_COMMENT.sub("", (text or "").replace("\r\n", "\n").replace("\r", "\n"))):
             why = weak_reason(m.group(1))
             if why is None:
                 return m.group(1).strip(), []
@@ -102,10 +102,14 @@ def find_escape(texts):
     return None, problems
 
 
-def evaluate(changed, env_touched, texts):
-    """Pure decision. changed: list of paths; env_touched: True when a diff line under alethea/ names an
-    environment variable; texts: PR body and commit messages. Returns a dict."""
+def evaluate(changed, env_touched, texts, satisfying=None):
+    """Pure decision. changed: every path touched (they trigger rules); env_touched: True when a diff line
+    under alethea/ names an environment variable; texts: PR body and commit messages; satisfying: the paths
+    that may satisfy a rule (default: `changed`). `collect` passes only documents that still exist and
+    changed by at least one non-whitespace line, so deleting a document or re-indenting it does not count.
+    Returns a dict."""
     changed = sorted(set(changed))
+    satisfying = set(changed if satisfying is None else satisfying)
     obligations = []
     for name, globs, docs in RULES:
         files = [p for p in changed if matches(p, globs) and not is_docs(p)]
@@ -113,9 +117,9 @@ def evaluate(changed, env_touched, texts):
             obligations.append((name, files, docs))
     if env_touched:
         obligations.append((ENV_RULE[0], ["(lines naming ALETHEA_* / MNEMO_* under alethea/)"], ENV_RULE[1]))
-    unmet = [(n, f, d) for n, f, d in obligations if not any(x in changed for x in d)]
+    unmet = [(n, f, d) for n, f, d in obligations if not any(x in satisfying for x in d)]
     reason, ignored = find_escape(texts)
-    return {"changed": changed, "obligations": obligations, "unmet": unmet, "escape": reason,
+    return {"changed": changed, "satisfying": satisfying, "obligations": obligations, "unmet": unmet, "escape": reason,
             "ignored": ignored, "ok": not unmet or reason is not None}
 
 
@@ -128,14 +132,20 @@ def _git(*args):
 
 
 def collect(base, head):
-    """(changed paths, env_touched, commit messages) for the range merge-base(base, head)..head."""
+    """(changed paths, env_touched, commit messages, satisfying paths) for merge-base(base, head)..head."""
     mb = _git("merge-base", base, head).strip()
     changed = [l for l in _git("diff", "--name-only", "--no-renames", mb, head).splitlines() if l]
+    satisfying = []
+    numstat = _git("diff", "--numstat", "-w", "--ignore-blank-lines", "--no-renames", "--diff-filter=d", mb, head)
+    for line in numstat.splitlines():
+        added, removed, name = line.split("\t", 2)
+        if added == "-" or int(added) + int(removed) > 0:  # "-": binary file
+            satisfying.append(name)
     diff = _git("diff", "-U0", "--no-renames", mb, head, "--", "alethea")
     env_touched = any(QUOTED_ENV.search(l) for l in diff.splitlines()
                       if l[:1] in "+-" and l[:3] not in ("+++", "---"))
     messages = _git("log", "--format=%B%x00", "%s..%s" % (mb, head)).split("\x00")
-    return changed, env_touched, messages
+    return changed, env_touched, messages, satisfying
 
 
 def report(result, out):
@@ -143,7 +153,7 @@ def report(result, out):
     p("docs-impact: %d changed file(s), %d documentation rule(s) matched" % (
         len(result["changed"]), len(result["obligations"])))
     for name, files, docs in result["obligations"]:
-        met = any(d in result["changed"] for d in docs)
+        met = any(d in result["satisfying"] for d in docs)
         p("  [%s] %s: %s" % ("ok" if met else "MISSING", name, ", ".join(files[:4]) + (" ..." if len(files) > 4 else "")))
     if result["unmet"]:
         p("")
@@ -151,8 +161,9 @@ def report(result, out):
         p("Update at least one of these for each item, from the code (not from memory):")
         for name, files, docs in result["unmet"]:
             p("  - %s -> %s" % (name, " | ".join(docs)))
+        p("A document counts only if it still exists and changed by at least one non-whitespace line.")
         p("Then run: python3 -m unittest tests.test_docs_constants tests.test_docs_structure "
-          "tests.test_docs_interfaces tests.test_docs_api tests.test_docs_links")
+          "tests.test_docs_interfaces tests.test_docs_api tests.test_docs_links tests.test_check_docs_impact")
         for msg in result["ignored"]:
             p("note: " + msg)
         if result["escape"]:
@@ -173,11 +184,11 @@ def main(argv=None, env=None, out=None):
     ap.add_argument("--head", default="HEAD", help="head ref (default HEAD)")
     args = ap.parse_args(argv)
     try:
-        changed, env_touched, messages = collect(args.base, args.head)
+        changed, env_touched, messages, satisfying = collect(args.base, args.head)
     except (RuntimeError, OSError) as e:
         sys.stderr.write("docs-impact: cannot read history: %s\n" % e)
         return 2
-    result = evaluate(changed, env_touched, [env.get("PR_BODY", "")] + messages)
+    result = evaluate(changed, env_touched, [env.get("PR_BODY", "")] + messages, satisfying)
     report(result, out)
     return 0 if result["ok"] else 1
 

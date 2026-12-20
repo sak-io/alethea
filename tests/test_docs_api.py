@@ -30,7 +30,8 @@ class DocsApiDriftTest(unittest.TestCase):
         self.assertGreaterEqual(len(verbs), 14)
         table = _section(_api(), "### Verbs", "## 2.")
         for v in verbs:
-            self.assertIn("| `%s` |" % v, table, "daemon verb %r missing from docs/reference/api.md" % v)
+            if "| `%s` |" % v not in table:
+                self.fail("daemon verb %r has no row in the Verbs table of docs/reference/api.md" % v)
 
     def test_verb_table_has_no_stale_verbs(self):
         table = _section(_api(), "### Verbs", "Activity bookkeeping")

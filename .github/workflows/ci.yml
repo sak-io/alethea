@@ -3,10 +3,14 @@ on:
   push:
     branches: [main, "autocraft/**"]
   pull_request:
+    # `edited` re-runs the docs gate when the description changes (the `Docs:` line lives there); the
+    # test and package jobs skip that event.
+    types: [opened, synchronize, reopened, edited]
 permissions:
   contents: read
 jobs:
   test:
+    if: github.event.action != 'edited'   # push events have no action; a title/body edit must not run the matrix
     runs-on: ubuntu-24.04   # pinned: ubuntu-latest is now 26.04, which has no Python 3.9 build for setup-python
     timeout-minutes: 15
     strategy:
@@ -20,6 +24,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: python3 -m unittest discover -s tests -t . -v
   package:
+    if: github.event.action != 'edited'
     runs-on: ubuntu-24.04   # pinned: ubuntu-latest is now 26.04, which has no Python 3.9 build for setup-python
     timeout-minutes: 15
     strategy:

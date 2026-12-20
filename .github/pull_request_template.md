@@ -12,4 +12,5 @@
 - [ ] Ran the commands I documented; the documentation tests pass (`tests.test_docs_*`)
 - [ ] Design decision recorded as an ADR, or known gap recorded in `docs/architecture/status.md`, or neither applies
 
+<!-- Keep exactly one of: `Docs: updated` or `Docs: not needed - <reason>` (20+ characters, 3 distinct words). Editing this description re-runs the docs check. -->
 Docs: updated | not needed - <reason, at least 20 characters>

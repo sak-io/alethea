@@ -22,7 +22,19 @@ When a document starts quoting a new number from the code, add a row to `tests/d
 
 `scripts/check_docs_impact.py` maps the paths a pull request changes to the documents that describe them (the table is at the top of the script and in [CONTRIBUTING](../../CONTRIBUTING.md)). It fails when a matched row has none of its documents changed. The `docs` job in `.github/workflows/ci.yml` runs it on every pull request against the base branch. It sees only which files changed, not whether the edit is right; the tests above check the parts of the content that can be checked.
 
-The escape hatch is a line `Docs: not needed - <reason>` in the pull request description or a commit message, with a reason of at least 20 characters and three words. Placeholders and short reasons are ignored, and the gate then fails as before. Adding or reading an environment variable under `alethea/` additionally requires a change to the configuration page.
+The gate passes when, for every matched row, at least one of that row's documents still exists and changed by at least one non-whitespace line (`git diff --numstat -w --ignore-blank-lines --diff-filter=d`). A deleted document, a re-indented one or one with only blank-line or line-ending changes does not count.
+
+**Escape hatch.** A line `Docs: not needed - <reason>` in the pull request description or in any commit message of the range. The reason needs at least 20 characters and at least 3 distinct words (case-insensitive), and must not be a placeholder, so `xxxxx xxxxx xxxxx` and `TBD TBD TBD` fail. Editing the description re-runs the job (the workflow listens for `edited`; the test and package jobs skip that event).
+
+- Accepted: any case, leading indentation, one or more spaces, a separator of `-`, `:`, an en dash or an em dash, and CRLF line endings.
+- Rejected: a Unicode minus (U+2212), a list bullet before `Docs:`, text before `Docs:` on the line, and anything inside an HTML comment (the template's own instruction text is a comment).
+- A hatch anywhere in the range waives every rule at once. There is no per-rule scoping.
+
+**Limits of the enforcement.**
+- The `docs` check blocks a merge only if it is configured as a required status check in the branch protection of the repository. That is a repository setting that the files cannot prove; without it the job reports but does not stop anything.
+- The gate does not require the `Docs:` line. Its presence and honesty are a review item (section 3).
+- The catch-all row (any change under `alethea/` needs `status.md` or `technical-details.md`) means a pure refactor needs a documentation touch or the hatch line.
+- Adding or reading an environment variable under `alethea/` additionally requires a change to the configuration page.
 
 ## 3. The agent workflow and the review rule
 

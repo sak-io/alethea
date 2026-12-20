@@ -19,7 +19,7 @@ OVERVIEW_EXEMPT = {"__init__.py", "hooks/__init__.py"}
 
 def _package_files():
     out = []
-    for p in sorted(glob.glob(H.path("alethea/*.py")) + glob.glob(H.path("alethea/hooks/*.py"))):
+    for p in sorted(glob.glob(H.path("alethea/**/*.py"), recursive=True)):
         out.append(os.path.relpath(p, H.path("alethea")).replace(os.sep, "/"))
     return out
 
@@ -169,10 +169,11 @@ def _module_names():
 
 
 def _basenames():
-    found = set()
-    for d in ("alethea", "alethea/hooks", "scripts", "tests", "tests/data"):
-        for p in glob.glob(H.path(d + "/*")):
-            found.add(os.path.basename(p))
+    """basename -> number of files with that name under alethea/, scripts/ and tests/."""
+    found = {}
+    for d in ("alethea", "scripts", "tests"):
+        for p in glob.glob(H.path(d + "/**/*.py"), recursive=True):
+            found[os.path.basename(p)] = found.get(os.path.basename(p), 0) + 1
     return found
 
 
@@ -191,8 +192,12 @@ def _check_ref(token, modules, basenames):
         return "path", os.path.exists(H.path(t))
     # bare file name of a module or script, e.g. `cortex.py`, `hooks/alethea_hook.py`
     if re.fullmatch(r"[\w/]+\.py", t):
-        return "path", (os.path.basename(t) in basenames) and (
-            "/" not in t or os.path.exists(H.path("alethea/" + t)) or os.path.exists(H.path(t)))
+        if "/" in t:
+            return "path", os.path.exists(H.path("alethea/" + t)) or os.path.exists(H.path(t))
+        # a bare name must name exactly one file, else the reader cannot tell which; write the path.
+        # (`__init__.py` is generic by nature and is not checked.)
+        n = basenames.get(t, 0)
+        return "path", n == 1 or t == "__init__.py"
     if t.endswith(DOC_EXTS):
         return None, True
     # module.symbol, module.Class.member, alethea.module.symbol (call parentheses allowed)
@@ -229,7 +234,6 @@ class CodeReferences(unittest.TestCase):
                                     "this line)" % (rel, n, token, kind))
         self.assertGreaterEqual(checked, 300, "the reference scan found too little to be meaningful")
         self.assertEqual(problems, [], "\n" + "\n".join(problems))
-        print("code references checked in current docs: %d (%d documents)" % (checked, len(_current_docs())))
 
 
 class AdrIndex(unittest.TestCase):

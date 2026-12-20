@@ -29,9 +29,17 @@ python3 -m unittest tests.test_docs_constants tests.test_docs_structure tests.te
     tests.test_docs_api tests.test_docs_links tests.test_check_docs_impact
 ```
 
-Each failure names the file and line to update. Pull requests run the first command in the `docs` CI job; the second is part of the default suite. In the agent team, run the `/docs-sync` workflow, which does all of this in order.
+Each failure names the file and line to update. Pull requests run the first command in the `docs` CI job (see below for when it blocks); the second is part of the default suite. In the agent team, run the `/docs-sync` workflow, which does all of this in order.
 
-State the outcome on one line of the pull request description (the [template](.github/pull_request_template.md) has it): `Docs: updated`, or `Docs: not needed - <reason>` with a reason of at least 20 characters, for example `Docs: not needed - internal rename inside consolidate.py, no behaviour or number changes`. The gate also accepts the line in a commit message. A weak reason is a review finding.
+State the outcome on one line of the pull request description (the [template](.github/pull_request_template.md) has it): `Docs: updated`, or `Docs: not needed - <reason>` with a reason of at least 20 characters and three distinct words, for example `Docs: not needed - internal rename inside consolidate.py, no behaviour or number changes`. The hatch line may be in the description (editing the description re-runs the gate) or in a commit message of the branch. A weak reason is a review finding.
+
+What the gate does and does not do:
+
+- It passes when, for every matched row of the table, at least one of that row's documents still exists and changed by a non-whitespace line. A deleted document or a whitespace-only edit does not count. It does not read the edit, so a trivial change satisfies it; the tests and the reviewer check the content.
+- The catch-all row means any change under `alethea/` needs a touch to `status.md` or `technical-details.md`. A pure refactor therefore needs either such a touch or the hatch line with a real reason.
+- A hatch line anywhere in the range waives every row at once; it cannot be limited to one row.
+- The gate does not require the `Docs:` line to be present. Whether the line is there and honest is a review item.
+- The `docs` job fails the pull request only if it is configured as a required status check in the branch protection of the repository. That is a repository setting and cannot be verified from the files; until it is set, a red `docs` check is advisory.
 
 ## What is checked and what needs judgement
 

@@ -117,7 +117,8 @@ class CliDocs(unittest.TestCase):
 
     def test_every_subcommand_and_flag_is_in_the_api_reference(self):
         parser, subs = _subparsers()
-        self.assertGreaterEqual(len(subs), 11)
+        self.assertGreaterEqual(len(subs), 11, "fewer subcommands than before; if some were removed on purpose, "
+                                               "lower this floor and remove their documentation")
         problems = []
         api = H.read(API_DOC)
         for g in GLOBAL_FLAGS + tuple(_flags(parser)):
@@ -224,7 +225,8 @@ class HookEvents(unittest.TestCase):
         events = set(alethea_hook.HANDLERS)
         self.assertEqual(events, set(install.EVENTS),
                          "alethea/hooks/alethea_hook.py HANDLERS and alethea/install.py EVENTS disagree")
-        self.assertEqual(len(events), 5)
+        self.assertEqual(len(events), 5, "the hook has %d events; if one was added or removed on purpose, update "
+                                         "this count, the hooks tables and integrations/claude-code" % len(events))
         lines = H.lines(TD)
         lo, hi = H.section_range(lines, "Hooks (")
         hooks_section = "\n".join(lines[lo:hi])
