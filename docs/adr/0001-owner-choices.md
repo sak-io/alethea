@@ -7,7 +7,7 @@ Sources: `[T§n]` = section numbering of the original design plan behind docs/ar
 |---|---|---|---|
 | 1 | Pure stdlib Python 3, unittest, offline by default; plugins opt-in and lazy | T§1 | Min Python 3.9 (S G17) |
 | 2 | One SQLite file, WAL, FTS5 (porter+unicode61) | T§1,§3 | FTS5 missing -> degrade to vector-only (G17) |
-| 3 | Single-writer daemon, one `threading.RLock`, NDJSON over Unix socket, loopback TCP fallback | T§1,§8 | Lock held by long sleep stages: see ADR 0005 |
+| 3 | Single-writer daemon, one `threading.RLock` (superseded by the FIFO `FairLock`, ADR 0005), NDJSON over Unix socket, loopback TCP fallback | T§1,§8 | Lock held by long sleep stages: see ADR 0005 |
 | 4 | Four kinds with decay 0.5/0.2/0.1/0.0 | T§3 | Calibration: ADR 0003 |
 | 5 | ACT-R base-level activation + salience + recency | T§3 | Needs units/`n` definition: ADR 0003 |
 | 6 | `repo_root` = parent of git-common-dir, resolved in hook/MCP process, fail-soft, branch not in key | T§3 | none |
