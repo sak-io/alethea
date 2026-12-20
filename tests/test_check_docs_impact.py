@@ -85,6 +85,35 @@ class Evaluate(unittest.TestCase):
         self.assertIn("FAIL", text)
 
 
+class GuidanceIsInPlace(unittest.TestCase):
+    """The process around the gate: contributor page, PR template, skill, role rules, CI job."""
+
+    def read(self, rel):
+        with open(os.path.join(ROOT, *rel.split("/")), encoding="utf-8") as f:
+            return f.read()
+
+    def test_contributing_lists_every_document_the_gate_maps_to(self):
+        text = self.read("CONTRIBUTING.md")
+        docs = {d for _n, _g, ds in G.RULES for d in ds}
+        for d in sorted(docs):
+            self.assertIn(d, text, "CONTRIBUTING.md must link %s (the gate maps code to it)" % d)
+
+    def test_pull_request_template_has_the_docs_line(self):
+        self.assertIn("Docs: updated | not needed - <reason", self.read(".github/pull_request_template.md"))
+
+    def test_skill_and_role_rules_exist_and_are_generated_in(self):
+        self.assertIn("scripts/check_docs_impact.py", self.read(".claude/skills/docs-sync/SKILL.md"))
+        for agent in ("developer", "pr-reviewer"):
+            self.assertIn("check_docs_impact.py", self.read(".claude/agents/%s.md" % agent))
+        self.assertIn("/docs-sync", self.read("CLAUDE.md"))
+
+    def test_ci_runs_the_gate_on_pull_requests(self):
+        ci = self.read(".github/workflows/ci.yml")
+        self.assertIn("scripts/check_docs_impact.py", ci)
+        self.assertIn("pull_request", ci)
+        self.assertIn("fetch-depth: 0", ci)
+
+
 @unittest.skipUnless(shutil.which("git"), "git is required")
 class AgainstGit(unittest.TestCase):
     def setUp(self):

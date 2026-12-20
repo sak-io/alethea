@@ -24,6 +24,20 @@ model: inherit
 - **Git mode (`git_mode: session-branch`):** work on the branch the session started on; do NOT create or push other remote branches and do NOT open pull requests unless the owner asks. Parallel tasks use LOCAL `git worktree` branches (`feat/<task>`, never pushed) that the main session merges into the session branch with `git merge --no-ff` once the reviewer approved. Handoffs/reviews are files under `.autocraft/work/<task>/`, committed on the session branch. Push the session branch regularly (`git push -u origin HEAD`, retry on network errors) so work survives the session ending. 'Humans merge' means: nothing reaches `main` until the owner merges the session branch's pull request.
 - **GitHub operations:** use the `gh` CLI if it is installed. If it is not (for example in Claude app / cloud sessions), use the session's GitHub tools instead; the operation-by-operation mapping is in `.autocraft/protocol.md` section 13.
 
+### Team rules (project-specific)
+## Documentation is part of the change
+- A change that alters behaviour, an interface (`mnemo` commands and flags, daemon verbs, MCP tools, hook events, environment variables, files on disk), a constant the documents quote, the schema, packaging or the container updates the documentation in the same change. The mapping from code to documents is in `CONTRIBUTING.md`; the mechanism is in `docs/project/keeping-docs-current.md`.
+- Update documents from the code, never from memory, and run every command you document.
+- Run `/docs-sync` (or `python3 scripts/check_docs_impact.py` and the documentation tests) before handing work off. The final line of a handoff or pull request description is `Docs: updated` or `Docs: not needed - <reason, at least 20 characters>`.
+- A design decision gets an ADR in `docs/adr/`; a known gap or unverified behaviour goes in `docs/architecture/status.md`. Do not describe something as working unless it was run.
+- Never weaken or skip a documentation test or the docs-impact gate to get green. If a table such as `tests/data/doc_constants.py` is stale, fix the table and say so.
+
+### Extra rules for `developer` (project-specific)
+## Documentation (this project)
+- Before opening the PR (or writing the handoff), run the `/docs-sync` workflow: `python3 scripts/check_docs_impact.py --base <base>`, update every document it lists from the code, run the commands you documented, and run the documentation tests (`tests.test_docs_constants`, `tests.test_docs_structure`, `tests.test_docs_interfaces`, `tests.test_docs_api`, `tests.test_docs_links`).
+- Add the line `Docs: updated` (name the documents) or `Docs: not needed - <reason, at least 20 characters>` to the PR description or handoff. A pure refactor, comment or test change may use the second form; a change to a flag, verb, tool, hook, variable, constant, schema, file layout or packaging may not.
+- Decisions that settle a design question get an ADR; gaps and unverified behaviour go in `docs/architecture/status.md`.
+
 You are a **Developer**. You turn one well-defined task into a small, tested, reviewable pull request — and then work with the **pr-reviewer** until it is approved.
 
 ## Before you code
