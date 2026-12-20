@@ -6,14 +6,25 @@
 
 Alethea is a long-term memory system for AI coding agents (Claude Code, Cursor, Codex, Gemini, Grok). It is deliberately modeled on human memory architecture rather than built as a vector-store CRUD app.
 
-Each AI session has its own context window, which is ephemeral working memory. Alethea is the layer that survives after a session ends and feeds the next one.
+Each AI session has its own context window, which is ephemeral working memory. Alethea is the layer that survives after a session ends and feeds the next one, and it is meant to belong to the developer rather than to any one tool.
 
 ## 2. The problem
 
-Coding agents start every session as a stranger. They forget who you are, the decisions you made, why you made them, and what broke last week. Two obvious fixes both fail:
+A developer builds on existing projects in iterations. Each time new work or an enhancement starts, the coding agent must be brought up to date on the project, on related projects and on the history. The usual answer is hand-maintained markdown (`CLAUDE.md`, `README.md`, `architecture.md`) that needs constant upkeep and must be re-read every session, so the token cost grows with the project.
 
-- **Log everything.** A system that remembers everything indiscriminately surfaces nothing useful. Signal drowns in noise.
+Two further things make it worse:
+
+- **Memory locked in each tool.** Each coding tool keeps its own private memory of interactions and decisions, readable only by that tool. Moving between tools (Claude, Gemini, Cursor, ...) makes that memory useless.
+- **Work outside an AI tool leaves no trace.** What happens in a terminal, an editor or another tool is in no agent's memory, so the agent reconstructs it from code and docs.
+
+The gap: there is no shared, current, compact memory of a developer's projects that belongs to the developer and not to a tool. Alethea's goal is a clone of the developer's memory for their projects, shared by multiple agents.
+
+Two obvious ways to build it both fail:
+
+- **Log everything.** A system that remembers everything indiscriminately surfaces nothing useful and only grows. Signal drowns in noise.
 - **Store everything in a vector database.** Retrieval returns whatever is lexically or semantically closest, with no sense of what mattered, what is stale, or what was already known.
+
+Selective forgetting (decay) is the mechanism that keeps the memory current and compact. It is not the goal.
 
 ## 3. Core thesis
 
@@ -63,7 +74,7 @@ Alethea can also write back. A one-way export renders its strongest, most-reinfo
 
 ## 6. Differentiation
 
-- Cross-vendor portability. Memory is exposed over MCP, so it follows an engineer between Claude Code, Cursor, Codex, Gemini, and Grok. Because memories are keyed by repository, work done in Claude Code is recalled in Cursor on the same repo.
+- Cross-vendor portability. Memory is exposed over MCP, so it follows an engineer between Claude Code, Cursor, Codex, Gemini, and Grok. Because memories are keyed by repository, work done in Claude Code is designed to be recalled in Cursor on the same repo. This is a design: it has not been verified against a live Claude Code or Cursor session, and Cursor gets the MCP tools only (no automatic capture).
 - Engineering-specific encoding: decisions, corrections, causes, constraints, quantitative observations, and incident language are recognized and weighted.
 - A real consolidation cycle, distinct from retrieval, rather than an append-only store.
 

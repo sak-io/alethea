@@ -1,6 +1,6 @@
 # API reference
 
-Three surfaces over one daemon: the wire protocol (daemon verbs), the MCP tools, and the `mnemo` CLI. All limits below are read from the code (`alethea/daemon.py`, `alethea/mcp_server.py`, `alethea/cli.py`); the drift guard `tests/test_docs_api.py` fails if a daemon verb, MCP tool or `mnemo` subcommand is missing from this file. How the pieces fit: [architecture.md](../architecture/overview.md). Configuration: [configuration.md](configuration.md).
+Three surfaces over one daemon: the wire protocol (daemon verbs), the MCP tools, and the `mnemo` CLI. All limits below are read from the code (`alethea/daemon.py`, `alethea/mcp_server.py`, `alethea/cli.py`); the drift guard `tests/test_docs_api.py` fails if a daemon verb, MCP tool or `mnemo` subcommand is missing from this file. How the pieces fit: [architecture overview](../architecture/overview.md). Task-oriented walkthrough: [usage guide](../guides/usage.md). Configuration: [configuration.md](configuration.md).
 
 ## 1. Wire protocol
 
@@ -108,7 +108,7 @@ There is no briefing tool: the briefing is injected by the Claude Code SessionSt
 | Command | Does | Notes |
 |---|---|---|
 | `status` | daemon pid/uptime, embedder, dedup window, last sleep, counts, re-embed and distiller state | offline: `daemon: down`, exit 0 (3 strict) |
-| `up [--timeout S]` | start the daemon if needed (default wait 5 s) | not available in TCP/container mode (`ALETHEA_PORT`/`ALETHEA_CONTAINER`): "daemon did not come up", exit 0 (3 strict) |
+| `up [--timeout S]` | start the daemon if needed (default wait 5 s) | autostart has a 10 s cooldown, so a second `up` right after a stop can fail; not available in TCP/container mode (`ALETHEA_PORT`/`ALETHEA_CONTAINER`). Failure: "daemon did not come up", exit 0 (3 strict) |
 | `remember CONTENT [--kind K] [--salience 0..1]` | store; prints the memory id | max 200000 chars |
 | `recall CUE [-k N] [--scope all\|repo] [--no-reinforce]` | one line per hit: `id  [kind]  gist` | max 4096 chars |
 | `forget ID` | suppress a memory; refreshes existing export files | exit 1 with `not found` |
