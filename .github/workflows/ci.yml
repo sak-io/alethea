@@ -64,3 +64,21 @@ jobs:
           mnemo uninstall cursor
           test ! -e "$HOME/.cursor"
           mnemo install --print mcp | python -c "import json, sys; assert 'alethea' in json.load(sys.stdin)['mcpServers']"
+  docs:
+    # Docs-impact gate: a change to documented behaviour must change the documentation that describes it
+    # (or carry a `Docs: not needed - <reason>` line). Mapping table: scripts/check_docs_impact.py.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04   # pinned like the other jobs
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Check that documentation changed with the code
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_REF: ${{ github.base_ref }}
+        run: python3 scripts/check_docs_impact.py --base "origin/$BASE_REF" --head HEAD

@@ -153,8 +153,10 @@ class QuotedConstants(unittest.TestCase):
     def test_decay_table_is_the_generated_one_and_is_quoted_in_technical_details(self):
         import decay_table
         generated = decay_table.render()
-        self.assertEqual(H.read("docs/architecture/decay-halflives.md"), generated,
-                         "docs/architecture/decay-halflives.md is stale: run `python3 scripts/decay_table.py`")
+        if H.read("docs/architecture/decay-halflives.md") != generated:
+            self.fail("docs/architecture/decay-halflives.md is stale (a decay constant changed): run "
+                      "`python3 scripts/decay_table.py`, then update the 'Days to archive' table in "
+                      "docs/architecture/technical-details.md section 4 to match")
         td = H.read("docs/architecture/technical-details.md")
         for line in generated.splitlines():
             if re.match(r"^\| (episodic|semantic|procedural|identity) \|", line):
