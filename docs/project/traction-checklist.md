@@ -1,6 +1,6 @@
 # Traction checklist: before announcing
 
-For the maintainer. Nothing here has been done on your behalf: no publish, no push, no announcement. Each item says what to do and whether it was **verified** (someone ran it and the result is recorded) or **NOT verified**. Dates are when the check was made (2026-10-23, by the T31 build agent, in a Linux sandbox with a proxied network).
+Nothing here has been done on the owner's behalf: no publish, no push, no announcement. Each item says what to do and whether it was **verified** (someone ran it and the result is recorded) or **NOT verified**. Dates are when the check was made (2026-10-23, by the T31 build agent, in a Linux sandbox with a proxied network).
 
 ## 1. Blockers (do not announce until these are closed)
 
@@ -9,17 +9,17 @@ For the maintainer. Nothing here has been done on your behalf: no publish, no pu
 | 1 | **PyPI name** | Decided: `alethea` | The distribution name is `alethea` (the owner chose it; the earlier candidate was taken by an unrelated project). Verified free on PyPI and npm on 2026-10-24 by querying `https://pypi.org/pypi/alethea/json` (404). Availability can change; re-check right before publishing. The import package (`alethea`) and commands (`mnemo`, `alethea-daemon`, `alethea-hook`, `alethea-mcp`) share the name. The first PyPI upload of a name is permanent; use TestPyPI first. Nothing is published yet. |
 | 2 | License holder and NOTICE | Partly done (2026-10-26) | `LICENSE` now reads `Copyright 2026 sak-io` (the owner chose the pseudonym) and `pyproject.toml` lists `sak-io` as author. Still open: a `NOTICE` file is optional (Apache-2.0 section 4 only requires it if you want attribution carried). Apache-2.0 was the agents' default, confirmed by the owner. The commit history is authored by "Claude <noreply@anthropic.com>": check that you are comfortable with that as the record. |
 | 3 | Repository URL | Done (2026-10-26) | The repository was renamed to `github.com/sak-io/alethea`; `pyproject.toml`, the README and the integrations README point at it. The code is on `main`. |
-| 4 | Merge to `main` | **NOT done** | Humans merge; nothing has reached `main` yet. |
+| 4 | Merge of the docs overhaul to `main` | **NOT done** | Humans merge; the docs overhaul branch is unmerged. The code itself is on `main`. |
 
 ## 2. Verified in this build (by running it)
 
 | Check | Result |
 |---|---|
 | Wheel builds (`pip wheel . --no-deps`) and installs into a clean venv on Python 3.13; all four entry points are installed | verified 2026-10-23 |
-| README quickstart, every command, from the built wheel in a clean venv with a temporary `HOME` and `ALETHEA_HOME` | verified 2026-10-23 (outputs in the T31 report) |
+| README quickstart, every command, from the built wheel in a clean venv with a temporary `HOME` and `ALETHEA_HOME` | verified 2026-10-23 (outputs recorded in `docs/guides/usage.md` and `docs/architecture/status.md`) |
 | Daemon wire protocol: error replies listed in `docs/reference/api.md` were produced by a live daemon over the Unix socket and over TCP (`auth`, `unauthorized`) | verified 2026-10-23 |
 | `docker build` of the `Dockerfile`, then `docker run` with the compose hardening (read-only root, `--cap-drop ALL`, `no-new-privileges`, volume at `/data`, token from the environment): container reaches `healthy`, runs as uid 10001, `mnemo status --strict`, `remember` and `recall` work inside it, data survives `docker restart`, refuses to start without a token or with a short one (exit 2) | verified 2026-10-23, **with limits**: the sandbox daemon had no network bridge, so the build ran with `--network none` and the container with `--network none`; `docker compose`, the published `127.0.0.1:47600` port and a host-side client over that port were NOT exercised |
-| Full unit/integration suite on Python 3.13 and 3.9 | see the T31 report and `docs/architecture/status.md` |
+| Full unit/integration suite on Python 3.13 and 3.9 | see `docs/architecture/status.md` |
 
 ## 3. Not verified: do these yourself
 
@@ -34,11 +34,26 @@ For the maintainer. Nothing here has been done on your behalf: no publish, no pu
 | 11 | **Docker with compose and a host client** | See section 2 for the part that was run. | `export ALETHEA_TOKEN=...; docker compose up -d --build; ALETHEA_PORT=47600 mnemo status`; `python3 -m unittest scripts.test_docker -v` on a machine with a working docker daemon (it is skipped otherwise). |
 | 12 | **macOS** | CI is ubuntu only; the code uses only POSIX features. Unix socket path length limits differ (the daemon falls back to loopback TCP over 104 bytes). | Run the suite on macOS; add it to the CI matrix. |
 | 13 | **Permission-denied tests** | Skipped because the sandbox ran as root. | Run the suite as a normal user. |
-| 14 | **CI on `main`** | The workflow (Python 3.9, 3.11, 3.13, 3.14 and the wheel `package` job) has not run on GitHub for this branch. | Check the first run after merging. |
+| 14 | **CI on `main`** | The workflow (Python 3.9, 3.11, 3.13, 3.14 and the wheel `package` job) ran green on GitHub for the Phase 3 and rename merges on `main` (last checked 2026-10-26) and was repaired for Ubuntu 26.04 by pinning `ubuntu-24.04`; check the run for each new PR. | Check the first run after merging. |
 | 15 | **Security scan** | No SCA / SAST / secret-scan report exists. The package has no runtime dependencies; the `fastembed` extra does. | Run the `security-auditor` (`/security-scan`) and a secret scan before publishing. |
 | 16 | **Human code review** | Every review so far was by AI agents. | See `docs/project/review-guide.md`. |
 | 17 | **Scale and soak** | Write cost measured to 20k memories on a loaded sandbox; larger stores and long-lived daemons untested. | `scripts/bench_write.py`, `ALETHEA_PERF=1`. |
 
-## 4. Signals to watch after announcing
+## 4. Capabilities that do not exist yet (known gaps, stated plainly)
+
+These are product gaps, not unrun checks. Do not announce claims that depend on them.
+
+| # | Gap | What is true today |
+|---|---|---|
+| 18 | **No supersession** | A changed fact is stored next to the old one; nothing marks the old one as replaced. |
+| 19 | **No pointer memories** | There is no "where to find things" memory type. |
+| 20 | **Dead ends are not reliably remembered** | Salience is keyword-based: "Rejected approach: websockets for sync. Too complex." scores 0 and stays only in the journal until it is purged (30 to 90 days). A deliberate `mnemo remember --kind semantic` keeps it. |
+| 21 | **Work outside a hooked session is not captured** | Terminal, editor and other-tool work leaves no trace unless saved by hand with `mnemo remember`. |
+| 22 | **Cross-tool memory is a design** | Only Claude Code has automatic capture. Cursor gets MCP registration only; Codex, Gemini CLI and Grok are MCP-only. None has been run live (items 5 to 7). |
+| 23 | **Token savings are unmeasured** | There is no measurement of tokens or time saved against re-reading `CLAUDE.md`, `README.md` or `architecture.md` each session. The business case lists it as assumption A1. |
+| 24 | **Recall numbers are synthetic** | The 0.95 / 0.83 figures come from a corpus written by the build agents, not from real sessions. |
+| 25 | **Every review was by AI agents** | No human has reviewed the code (item 16). |
+
+## 5. Signals to watch after announcing
 
 From the product concept: GitHub engagement, unprompted requests for other agents' integrations, and mentions in adjacent communities. There is no telemetry in Alethea and none should be added without consent; these are manual observations.

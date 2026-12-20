@@ -1,10 +1,10 @@
 # Configuration
 
-Alethea is configured with environment variables. Precedence: environment, then `<ALETHEA_HOME>/config.json`, then defaults. Several keys (marked "file") can also be set in `config.json` (marked "file" below); the rest are environment-only.
+Alethea is configured with environment variables. Precedence: environment, then `<ALETHEA_HOME>/config.json`, then defaults. Keys marked "(file)" below can also be set in `config.json`, a flat JSON object using the same names (for example `{"ALETHEA_IDLE_SLEEP": 60}`); the rest are environment-only. The daemon reads both at start, so restart it after a change.
 
 **Platform: POSIX only** (Linux, macOS, BSD). The daemon needs `fcntl` and `AF_UNIX`. On a platform without them the daemon exits with code 2 and the message `unsupported platform: POSIX only`; `mnemo`, the client and the MCP server stay fail-soft (exit 0, or an "offline" result) and report the same message.
 
-Boolean variables accept `1`, `true`, `yes`, `on` (case-insensitive); anything else is false.
+Boolean variables accept `1`, `true`, `yes`, `on` (case-insensitive); anything else is false. The one exception is `ALETHEA_ALLOW_REMOTE_TOKEN`, which accepts `1`, `true`, `yes` only.
 
 | Variable | Default | Read by | Meaning |
 |---|---|---|---|
@@ -31,7 +31,8 @@ Boolean variables accept `1`, `true`, `yes`, `on` (case-insensitive); anything e
 | `ALETHEA_LLM_DAILY_CAP` (file) | `50` | daemon | Api mode: calls per UTC day (persisted across restarts). |
 | `ALETHEA_LLM_TIMEOUT` (file) | `30` | daemon | Api mode: seconds per call, 0.05 to 120. |
 | `ALETHEA_HOOK_DEBUG` | unset | Claude Code hook | `1` makes `alethea/hooks/alethea_hook.py` write one diagnostic line to stderr (event outcome and elapsed ms; never prompt text, tokens or memory content). Otherwise the hook is silent: stdout is empty or one JSON object, exit code always 0. |
-| `MNEMO_STRICT` | unset | `mnemo` | `1` makes `mnemo` exit 3 when the daemon is offline and 4 for commands not yet available, instead of exiting 0 (same as `--strict`). |
+| `MNEMO_STRICT` | unset | `mnemo` | `1` makes `mnemo` exit 3 when the daemon is offline and 4 when a command is refused or not available, instead of exiting 0 (same as `--strict`). |
+| `ALETHEA_HOST_PORT` | `47600` | `docker-compose.yml` only | Host port that compose publishes (on `127.0.0.1`) for the container's TCP listener. Not read by Alethea itself; see `docs/guides/docker.md`. |
 | `ALETHEA_SLOW_TESTS` | unset | tests | Any non-empty value enables the slow sleep-cycle benchmarks (about +60 s). |
 | `ALETHEA_PERF` | unset | tests | `1` enables the 10k-memory recall performance test. |
 
@@ -49,7 +50,7 @@ Notes:
 |---|---|
 | `hash` (default) | Built-in hashed n-gram embedder, id `hashed-ngram-v2:512`. Stdlib only, offline, deterministic. |
 | `fastembed:<model>` | Local ONNX sentence embedder through the optional `fastembed` package. Embedder id `fastembed:<model>:<dim>` (384 for MiniLM). |
-| `openai:<model>` | Not available yet (T26); today it is reported as an unknown embedder and the hashed embedder is used. |
+| `openai:<model>` | Remote OpenAI-compatible embedder; sends memory text to a third party and needs two opt-ins. See "Remote embedder and `mnemo reembed`" below. |
 
 Related settings (env or `config.json`):
 

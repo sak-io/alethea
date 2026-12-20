@@ -1,18 +1,26 @@
-Status: IN REVIEW (PR #1 whole-branch review; fixes on branch `pr1-fixes`, awaiting re-review and the owner's merge)
-Round: 1 (whole-PR)
-Last review: PR #1 whole-branch review (findings addressed below)
-Updated: 2026-10-21
+Status: the code is on `main`. Read "Known gaps" first; the rest of this file is the build log (newest items last), with dated figures that may be older than the code.
+
+## Known gaps (plain statement)
+
+What the product does not do or has not proven, so no document should claim otherwise:
+- **No supersession.** A changed fact is not marked as replaced; old and new coexist until the old one fades.
+- **No pointer memories** ("where to find things").
+- **Dead ends and rejected approaches are not reliably remembered.** Salience is keyword-based: `Rejected approach: websockets for sync. Too complex.` scores 0 and stays only in the journal (purged after 30 to 90 days). A deliberate `mnemo remember --kind semantic --salience ...` is kept.
+- **Work outside a hooked session is not captured.** Only `mnemo remember` by hand records it.
+- **Cross-tool memory is a design.** Only Claude Code has automatic capture. Cursor is MCP registration only; Codex, Gemini CLI and Grok are MCP-only. None has been verified against a live host.
+- **Token savings against reading documents are unmeasured**, and recall numbers come from a synthetic corpus written by the build agents.
+- **Every review so far was by AI agents.**
 
 ## Core complete (through T21)
 Built: cortex (SQLite+FTS5), hashed n-gram vectors, encode gate and dedup, recall with spreading activation, relevance floor, same-repo boost and `scope`, activation/decay, consolidation and sleep cycle, redaction, daemon (Unix + token-authed TCP), fail-soft client, MCP server (stdio), `mnemo` CLI, briefing.
-Tests: default suite 437 tests (4 skipped: opt-in `ALETHEA_SLOW_TESTS`, `ALETHEA_PERF`), ~40-48 s. Includes `scripts/test_e2e.py` (real daemon process), `scripts/test_concurrency.py` (now via `tests/test_concurrency_wrapper.py`, ~9 s), `tests/test_recall_regression.py`, `tests/test_portability.py`, `tests/test_bench_write.py`.
-Recall corpus (80 memories incl. 20 distractors, 43 cues): recall@3 0.953, top-1 0.884; untuned held-out (30 cues) 0.833; 0 of 19 off-topic/nonsense cues return anything; gates 0.93 / 0.85 / 0.80.
+Tests: default suite 929 tests with 10 skipped (opt-in `ALETHEA_SLOW_TESTS`, `ALETHEA_PERF`, plus environment-dependent skips), about 2.5 minutes on Python 3.13 and 3.9 (437 tests and ~40 s when this log was first written). Includes `scripts/test_e2e.py` (real daemon process), `scripts/test_concurrency.py` (now via `tests/test_concurrency_wrapper.py`, ~9 s), `tests/test_recall_regression.py`, `tests/test_portability.py`, `tests/test_bench_write.py`.
+Recall corpus (80 memories incl. 20 distractors, 43 cues): recall@3 0.953, top-1 0.907 (0.884 before the hash-salt rename, ADR 0014); untuned held-out (30 cues) 0.833; 0 of 19 off-topic/nonsense cues return anything; gates 0.93 / 0.85 / 0.80.
 
-## PR #1 review follow-ups (this branch)
+## PR #1 review follow-ups
 Done: honest README and `docs/reference/configuration.md` (every `ALETHEA_*`/`MNEMO_*` variable, plaintext-token warning); POSIX-only guard (`fcntl`/`AF_UNIX`) with clean failure on other platforms; reserved-option warning (`ALETHEA_EMBEDDER`, `ALETHEA_LLM_CONSOLIDATE`); cortex refuses a newer `schema_version`; ADRs 0002-0005 accepted; concurrency script in CI discovery; autostart lock/stamp 0600; gitctx caches LRU-bounded (1024); downscale crash semantics documented; ResourceWarnings fixed; CI timeout and no double runs; write cost made bounded (see lessons.md "Write scaling"); per-task review index in `docs/architecture/reviews/index.md`.
 Not done: macOS in the CI matrix (cannot be verified from this environment; the suite uses only POSIX features so it should work, but untested).
 
-## T24 export-rules (branch t24)
+## T24 export-rules
 `alethea/export.py`, daemon verb `export_rules` (render-only: rejects path/target/dir params, validates repo_root, no file writes), `mnemo export-rules [--target] [--if-changed]`, SessionEnd detached refresh in the hook (only when an export file already exists), refresh after `mnemo forget`/`sleep`. Writes use dir-fd + O_NOFOLLOW, temp+fsync+rename, header ownership check, `.gitignore` append or warning. `encode()` now stamps `meta.deliberate=True` on deliberate writes (the confidence floor is `access_count >= 2` or that flag). Tests: `tests/test_export.py`.
 
 ## Remaining gaps
@@ -22,7 +30,7 @@ Not done: macOS in the CI matrix (cannot be verified from this environment; the 
 - Dedup beyond 2000 rows sees only the 2000 newest rows in the FTS channel plus the 600-row vector window (documented trade-off, lessons.md).
 - Redaction gaps listed in lessons.md.
 - mnemo has no briefing command and MCP has no briefing tool; the MCP server does not autostart the daemon.
-- LLM distillation (T27, ADR 0012) is built behind `ALETHEA_LLM_CONSOLIDATE` (host-callback) and `ALETHEA_LLM_API` (direct API), tested with stubs only; no real model or provider was contacted and distillation quality is unmeasured. `ALETHEA_EMBEDDER` accepts `hash` and `fastembed:<model>`;
+- LLM distillation (T27, ADR 0012) is built behind `ALETHEA_LLM_CONSOLIDATE` (host-callback) and `ALETHEA_LLM_API` (direct API), tested with stubs only; no real model or provider was contacted and distillation quality is unmeasured. `ALETHEA_EMBEDDER` accepts `hash`, `fastembed:<model>` and `openai:<model>`.
 - Windows/other non-POSIX platforms unsupported by design.
 
 ## Phase 3 (T25-T31): what is UNVERIFIED
@@ -31,5 +39,5 @@ Built and unit/integration tested, but never exercised against the real thing:
 - **Real provider endpoints.** `openai:<model>` embeddings, `mnemo reembed` against a real provider, and `ALETHEA_LLM_API=openai|anthropic` were tested only against loopback stub servers; real TLS, response shapes, rate limits and latency are unverified (ADR 0011, 0012). Distillation quality (host or API) is unmeasured.
 - **Real host sessions.** No live Claude Code session (hooks, briefing, `--mcp`), no live Cursor (`mnemo install cursor`, `.mdc` rule), and nothing for Codex, Gemini CLI or Grok beyond the printed MCP snippet; file locations and reload behaviour follow recalled documentation.
 - **Docker.** T31 did run a real `docker build --network none` and a hardened `docker run` (read-only root, caps dropped, `no-new-privileges`, uid 10001; healthy; `mnemo status --strict`, remember, recall inside; data survived restart; refuses to start without a valid token). Still unverified: `docker compose up`, the published `127.0.0.1:47600` port and a host-side client over it, and `scripts/test_docker.py` (skipped without a reachable daemon).
-- **Other.** macOS, running the suite as a non-root user (permission-denied tests skipped as root), CI on GitHub for this branch, a security scan, a human code review, and scale beyond 20k memories.
+- **Other.** macOS, running the suite as a non-root user (permission-denied tests skipped as root), CI on GitHub for every future change, a security scan, a human code review, and scale beyond 20k memories.
 - **Release blockers (not code):** the repository URL is unconfirmed, and the license holder / NOTICE is undecided. See `docs/project/traction-checklist.md`.

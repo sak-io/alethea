@@ -15,11 +15,11 @@ Product background: [What is Alethea](what-is-alethea.md). The owner's current d
 
 ## 1. The problem and its cost
 
-AI coding agents start every session without memory of earlier ones **[Verified: this is the premise of the product; each host keeps its own context window]**. The developer pays by re-explaining context, re-making decisions, or reviewing work that ignores earlier decisions.
+A developer builds on existing projects in iterations. Each time new work or an enhancement starts, the coding agent must be brought up to date on the project, related projects and history **[Verified: this is the premise of the product]**. The usual answer is hand-maintained markdown (`CLAUDE.md`, `README.md`, `architecture.md`) that needs upkeep and is re-read every session, so token cost grows with the project **[Owner]**. Each coding tool also keeps its own private memory of interactions and decisions, readable only by that tool, so moving between tools makes it useless **[Owner]**. Work done outside an AI tool (terminal, editor, other tools) leaves no trace in any agent memory, so the agent reconstructs it from code and docs **[Owner]**. The gap is a shared, current, compact memory of the developer's projects that belongs to the developer, not to a tool. The developer pays in time spent re-briefing the agent, in tokens spent re-reading documents, and in rework when the agent ignores earlier decisions.
 
-Cost in time or money per developer: **[Unknown]**. It has not been measured. To find out: time how long a sample of developers spend restating context at session start over a week, and count how often an agent contradicts a recorded decision.
+The cost of re-briefing and rebuilding context, in time and in tokens, per developer: **[Unknown]**. It has not been measured. To find out: for a sample of developers over a week, time how long they spend bringing an agent up to date at the start of each piece of work, count the tokens of the briefing documents and of the files the agent reads to rebuild context, and count how often an agent contradicts a recorded decision; then repeat with Alethea.
 
-Two simple fixes have known weaknesses **[Owner]**: logging everything buries the signal; a plain vector store returns the closest text with no sense of importance or staleness.
+Two simple fixes have known weaknesses **[Owner]**: logging everything buries the signal and only grows; a plain vector store returns the closest text with no sense of importance or staleness. Selective forgetting is the mechanism Alethea uses to stay current and compact; it is not the value proposition.
 
 ## 2. Customers
 
@@ -33,7 +33,7 @@ Number of people in any segment, and willingness to pay: **[Unknown]**. To find 
 
 ## 3. Value proposition
 
-For a developer who works with AI agents: the agent knows what you decided and why, without you restating it, and without sending your history to a cloud service.
+For a developer who works with AI agents: one current, compact memory of your projects that you own and that several agents can read, so the agent knows what you decided and why without hand-maintained files or re-briefing, and without sending your history to a cloud service.
 
 The delivered value today is bounded by the maturity of the product. It works in tests and in a scripted quick start; it has not been used in a live Claude Code or Cursor session, and recall quality on real sessions is unmeasured **[Verified: see [status](../architecture/status.md)]**.
 
@@ -44,7 +44,7 @@ The delivered value today is bounded by the maturity of the product. It works in
 | Local-first | Data in one SQLite file; Unix socket; no network calls by default; remote embedding and LLM features are opt-in | **[Verified]** ([threat model](../architecture/threat-model.md)) |
 | Standard library only | No runtime dependencies; Python 3.9+; one optional extra for a local embedding model | **[Verified]** (`pyproject.toml`) |
 | Security and hostile-text defences | Redaction before storage; stored text rendered as inert list items under a "data, not instructions" header; model-written memories withheld from briefings until reinforced; merge-only installer. Best effort, and no human security review has happened | **[Verified]** that the defences exist and are tested; **[Unknown]** how well they hold against real attackers |
-| Host-agnostic through MCP | One store serves Claude Code, Cursor and any MCP host; automatic capture only where the host has hooks (Claude Code) | **[Verified]** in code and tests; not verified against real hosts other than by recorded payloads |
+| Host-agnostic through MCP | One store is designed to serve Claude Code, Cursor and any MCP host; automatic capture only where the host has hooks (Claude Code) | **[Verified]** in code and tests that the interfaces exist; cross-tool use is a design, not verified against any real host other than by recorded payloads |
 | Brain-inspired consolidation | Four memory kinds with different decay, reinforcement on recall, a sleep cycle that summarises, archives and links | **[Verified]** that it is implemented; **[Unknown]** whether it gives better results than a simpler design for real users |
 
 The last row is the central unproven bet: the design is principled, but no comparison against a simpler baseline on real sessions exists.
@@ -103,13 +103,13 @@ Targets are **[Unknown]**: there is no baseline. The owner should set them after
 | Installs (after publishing) | Lagging | Package index download statistics, which are noisy |
 | Users who still have the hooks installed after four weeks | Lagging, best signal | Ask a small group directly; no telemetry exists |
 | Recall quality on real sessions (top-3 hit rate) | Product quality | Re-run the regression harness on a corpus from real use; today's 0.95 and 0.83 are from a synthetic corpus **[Verified]** |
-| Time spent restating context, with and without Alethea | Value | Small user study (section 10) |
+| Time and tokens spent bringing an agent up to date, with and without Alethea | Value | Small user study (section 10); tokens from the agent's own usage report |
 
 ## 9. Key assumptions to validate
 
 | # | Assumption | Why it matters | Evidence now |
 |---|---|---|---|
-| A1 | Developers lose meaningful time to re-explaining context to agents | The whole value proposition | [Assumption] |
+| A1 | Re-briefing an agent and rebuilding its context (documents re-read each session, history reconstructed from code) costs developers meaningful time and tokens, and the cost grows with the project | The whole value proposition | [Unknown]: not measured in time or tokens; see how to measure in section 1 |
 | A2 | Developers use more than one AI tool often enough to want a shared memory | The cross-vendor differentiator pays off only then **[Owner]** | [Assumption] |
 | A3 | Vendor built-in memory will leave a gap that a third-party layer fills (control, privacy, portability) | Platform risk is existential **[Owner]** | [Assumption] |
 | A4 | Structured forgetting gives better results than keeping everything | The central design bet | [Assumption]; no comparison exists |
@@ -119,6 +119,7 @@ Targets are **[Unknown]**: there is no baseline. The owner should set them after
 | A8 | Local-first and security work are valued by the target users | Differentiation | [Assumption] |
 | A9 | Teams want shared agent memory and would pay for it | Any commercial path | [Unknown]; the product does not support it |
 | A10 | Tool vendors would integrate rather than build their own | Vendor path | [Unknown] |
+| A11 | Memory that is locked inside each tool (readable only by that tool) is a real loss to developers who switch tools, and a tool-independent memory fixes it | The cross-tool premise; also assumes the other tools will read it through MCP | [Assumption]; cross-tool use is a design and has not been verified live in any host other than as recorded payloads |
 
 ## 10. Validation plan
 
@@ -126,7 +127,7 @@ Cheap steps first, in order. Each ends in a decision, not a report.
 
 1. **Make the product real.** Run the unverified checks in the [traction checklist](../project/traction-checklist.md) (live Claude Code, live Cursor, a real embedding model). Outcome: A6 and A7 move from unknown to known. If hooks do not work live, fix that before anything else.
 2. **Dogfood.** The owner uses it for several weeks on real projects and keeps a short log: times it helped, times it was wrong or noisy. Outcome: first real signal on A1, A4, A7.
-3. **Small pilot.** Five to ten developers who use AI agents daily install it and are interviewed after two to four weeks (the sample size is a suggestion, not a statistical design). Ask what they would lose if it were removed. Outcome: A1, A2, A5.
+3. **Small pilot.** Five to ten developers who use AI agents daily install it and are interviewed after two to four weeks (the sample size is a suggestion, not a statistical design). Ask what they would lose if it were removed. Outcome: A1, A2, A5, A11.
 4. **Baseline comparison.** Run the same set of questions against Alethea and one simple alternative (for example a plain notes file or a vector store) on a corpus from real sessions. Outcome: A4.
 5. **Publish and watch.** Publish to the package index, post once, track the leading indicators in section 8 for a defined period. Outcome: A3, A8.
 6. **Only then** explore team or vendor questions (A9, A10) by talking to a handful of potential customers before building anything.

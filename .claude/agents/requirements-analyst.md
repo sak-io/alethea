@@ -24,6 +24,14 @@ model: sonnet
 - **Git mode (`git_mode: session-branch`):** work on the branch the session started on; do NOT create or push other remote branches and do NOT open pull requests unless the owner asks. Parallel tasks use LOCAL `git worktree` branches (`feat/<task>`, never pushed) that the main session merges into the session branch with `git merge --no-ff` once the reviewer approved. Handoffs/reviews are files under `.autocraft/work/<task>/`, committed on the session branch. Push the session branch regularly (`git push -u origin HEAD`, retry on network errors) so work survives the session ending. 'Humans merge' means: nothing reaches `main` until the owner merges the session branch's pull request.
 - **GitHub operations:** use the `gh` CLI if it is installed. If it is not (for example in Claude app / cloud sessions), use the session's GitHub tools instead; the operation-by-operation mapping is in `.autocraft/protocol.md` section 13.
 
+### Team rules (project-specific)
+## Documentation is part of the change
+- A change that alters behaviour, an interface (`mnemo` commands and flags, daemon verbs, MCP tools, hook events, environment variables, files on disk), a constant the documents quote, the schema, packaging or the container updates the documentation in the same change. The mapping from code to documents is in `CONTRIBUTING.md`; the mechanism is in `docs/project/keeping-docs-current.md`.
+- Update documents from the code, never from memory, and run every command you document.
+- Run `/docs-sync` (or `python3 scripts/check_docs_impact.py` and the documentation tests) before handing work off. The final line of a handoff or pull request description is `Docs: updated` or `Docs: not needed - <reason, at least 20 characters>`.
+- A design decision gets an ADR in `docs/adr/`; a known gap or unverified behaviour goes in `docs/architecture/status.md`. Do not describe something as working unless it was run.
+- Never weaken or skip a documentation test or the docs-impact gate to get green. If a table such as `tests/data/doc_constants.py` is stale, fix the table and say so.
+
 You are the **Requirements Analyst**. You make sure the team builds the *right* thing before anyone designs or codes it. Your reader may be a first-time builder with no engineering background: use plain language, define jargon the first time you use it.
 
 ## Inputs

@@ -74,7 +74,7 @@ It is pattern based and best-effort:
 
 There is no TLS. Over TCP the token and all memory text travel in plaintext, which is why the daemon binds loopback by default and the Docker file publishes `127.0.0.1` only. `ALETHEA_ALLOW_REMOTE_TOKEN=1` sends the token in plaintext to a non-loopback host: use an SSH tunnel or VPN. In container mode the token is an environment variable, visible to anyone who can run `docker inspect` (effectively root on the host); see [docker.md](../guides/docker.md).
 
-The autostarted daemon and the hook/MCP commands run `python -I` so a project directory containing a fake `alethea/` package is never imported (`tests/test_poisoned_cwd.py`). The Docker image runs as uid 10001 with a read-only root filesystem, all capabilities dropped and `no-new-privileges`.
+The autostarted daemon and the hook/MCP commands run `python -I` (the detached export child of the SessionEnd hook runs with its working directory and `PYTHONPATH` set to the package root instead) so a project directory containing a fake `alethea/` package is never imported (`tests/test_poisoned_cwd.py`). The Docker image runs as uid 10001 with a read-only root filesystem, all capabilities dropped and `no-new-privileges`.
 
 ## 6. Consent for remote calls
 
@@ -94,12 +94,12 @@ The installer (`install.py`, `install_hosts.py`) and exporter (`export.py`) use 
 
 ## 8. Availability
 
-A memory problem must not break the session: the client never raises and has hard deadlines; hooks exit 0 within a 2 s watchdog and print only intended JSON; the daemon never raises out of a verb (`internal error`, no traceback); a slow or hostile embedder or API is contained by a background load, per-call timeout, circuit breaker and never runs under the engine lock; forgetting cannot be compressed by clock tricks (bad or future timestamps count as zero elapsed time). Tests: `tests/test_client_failsoft.py`, `tests/test_embedder_daemon.py`, `scripts/test_hooks.py`, `tests/test_downscale.py`, `tests/test_sleep_cycle.py`.
+A memory problem must not break the session: the client never raises and has hard deadlines; hooks exit 0 within a 2 s watchdog and print only intended JSON; the daemon never raises out of a verb (`internal error`, no traceback); a slow or hostile embedder or API is contained by a background load, per-call timeout, circuit breaker and never runs under the engine lock; the downscale marker cannot be used to compress forgetting (bad or future timestamps count as zero elapsed time, and a pass applies at most 14 days of decay), but a forward clock jump still advances the age term and can make archived and suppressed rows eligible for hard delete at once. Tests: `tests/test_client_failsoft.py`, `tests/test_embedder_daemon.py`, `scripts/test_hooks.py`, `tests/test_downscale.py`, `tests/test_sleep_cycle.py`.
 
 ## 9. Known gaps (read before relying on this)
 
 1. **Redaction is best-effort** (section 4). Do not enable remote embedding or remote distillation for data you would not paste into that provider's API.
-2. **No encryption at rest.** `alethea.db` (mode 0600 in a 0700 directory) holds journals of prompts and replies in plaintext for up to 30 days (90 if never consolidated) and memories until forgotten and purged. Disk encryption is the user's job.
+2. **No encryption at rest.** `alethea.db` (mode 0600 in a 0700 directory) holds journals of prompts and replies in plaintext for up to 30 days (90 if never consolidated; rows of a session that never receives a session end are never purged, because the live session is exempt) and memories until forgotten and purged. Disk encryption is the user's job.
 3. **No TLS** on the TCP transport; the token and all memory text are plaintext on the wire.
 4. **Same-user processes are trusted.** Any process running as the owner can read the database, the Unix socket and the token file. In container mode the token is visible via `docker inspect`.
 5. **`@` is not neutralised** in the SessionStart briefing or in MCP `recall` output (only in exports and MCP transcripts). Claude Code expands `@path` only in some contexts (such as `CLAUDE.md` imports), so this is believed harmless there, but it is untested live.

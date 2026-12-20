@@ -1,21 +1,29 @@
 # What is Alethea?
 
-Alethea is long-term memory for AI coding agents. It runs on your machine, remembers what mattered across sessions, and lets the rest fade. This page explains the idea in plain language. It assumes you use an AI coding tool such as Claude Code or Cursor; it assumes nothing else.
+Alethea is a shared, compact, long-term memory of a developer's projects, kept on your machine and owned by you rather than by any one coding tool. This page explains the idea in plain language. It assumes you use an AI coding tool such as Claude Code or Cursor; it assumes nothing else.
 
-Looking for something else? The [docs home](../README.md) has reading paths for users, evaluators, operators and contributors.
+Looking for something else? The [docs home](../README.md) lays out reading paths from the shortest to the deepest.
 
-## The problem: every session starts with a stranger
+## The problem: the agent has to be briefed again, every time
 
-An AI coding agent works inside a context window. When the session ends, the window is gone. The next session does not know who you are, which database you chose and why, or what broke last week. You explain it again, or the agent rediscovers it.
+You build on existing projects in iterations. Each time new work or an enhancement starts, the coding agent must be brought up to date on the project, on related projects and on the history. Three things make that costly:
 
-The two obvious fixes both have a catch:
+- **Hand-maintained briefing files.** The usual answer is markdown you keep current yourself (`CLAUDE.md`, `README.md`, `architecture.md`). They need constant upkeep, and the agent re-reads them every session, so the token cost grows with the project.
+- **Memory locked inside each tool.** Every coding tool also keeps its own private memory of your interactions and decisions, readable only by that tool. Move between Claude, Gemini or Cursor and that memory is useless.
+- **Work outside an AI tool leaves no trace.** Whatever you did in a terminal, an editor or another tool is in no agent's memory, so the agent reconstructs it from code and docs.
 
-- **Log everything.** If every line is kept, nothing stands out. Finding the one decision that matters means wading through noise.
+The gap is a shared, current, compact memory of your projects that belongs to you and not to a tool. Alethea's goal is to be a clone of your memory for your projects, shared by multiple agents.
+
+Two obvious ways to build that both have a catch:
+
+- **Log everything.** If every line is kept, nothing stands out and the store only grows. Finding the one decision that matters means wading through noise.
 - **Put everything in a vector database.** Retrieval returns whatever text is closest to the question. It has no sense of what mattered, what is out of date, or what is already known.
+
+What is proven so far, and what is not: the memory, the daemon, the CLI and the MCP server work and are tested. That several tools share one memory is a design: only Claude Code has automatic capture, the others are MCP-only, and none has been run live. How many tokens it saves compared with re-reading documents has not been measured. See [how mature it is](#how-mature-is-it).
 
 ## The core idea: memory that is lossy on purpose
 
-Human memory is useful because it is lossy in a structured way. It keeps what mattered, turns specifics into general facts, and lets irrelevant detail fade. Alethea copies that behaviour, one piece at a time.
+A memory of everything would be as big and noisy as the files it replaces. Human memory stays useful because it is lossy in a structured way: it keeps what mattered, turns specifics into general facts, and lets irrelevant detail fade. Alethea copies that behaviour, one piece at a time. Selective forgetting is the mechanism that keeps the shared memory current and compact; it is not the goal in itself.
 
 | In the brain | In Alethea, in plain words |
 |---|---|
@@ -24,7 +32,7 @@ Human memory is useful because it is lossy in a structured way. It keeps what ma
 | Neocortex (durable knowledge) | The long-term memories and the links between them. |
 | Amygdala (emotional weight) | A score for how consequential a piece of text is: decisions, corrections, causes, "never do this". |
 | Surprise | Novelty: saying something already known adds little or nothing. |
-| Sleep | A background pass that summarises the journal, weakens old memories and links related ones. |
+| Sleep | A background pass, run when you are idle, that summarises the journal, weakens unused memories, links related ones and tidies up. |
 | Forgetting curve | Every memory loses strength over time, at a rate that depends on its kind. |
 | Testing effect | Every time a memory is recalled, it gets stronger. |
 
@@ -45,7 +53,7 @@ There are two doors.
 
 **Automatic.** With the Claude Code hooks installed, every prompt and every final reply is written to the journal. Most of it stays there until the next sleep cycle. A turn that looks durable (a decision, a correction, a cause) is promoted to a long-term memory immediately.
 
-**Deliberate.** The agent or you calls `remember` or `reflect`. Deliberate writes skip the "is this chatter?" check and get a higher floor, so they are kept.
+**Deliberate.** The agent or you calls `remember` or `reflect`. Deliberate writes skip the "is this chatter?" check and get a higher floor, so they are kept. This is also the only way to record work done outside a hooked Claude Code session, and the reliable way to keep a rejected approach.
 
 Every candidate memory passes the same gate, called `encode()`:
 
@@ -57,20 +65,28 @@ Every candidate memory passes the same gate, called `encode()`:
 
 ## What the sleep cycle does
 
-When you have been idle for a few minutes (or when a session ends or is about to be compacted), Alethea runs a consolidation pass in the background:
+There is no nightly schedule. Alethea sleeps when you stop using it: after about three idle minutes, and at least fifteen minutes after the previous cycle (`ALETHEA_IDLE_SLEEP`, `ALETHEA_SLEEP_INTERVAL`), and only if something has happened since. You can also run a full cycle yourself with `mnemo sleep`. Two lighter forms are triggered by the host's hooks:
 
-- groups the journal into episodes (a gap of 15 minutes starts a new one) and writes a short summary plus extracted facts;
-- weakens every memory a little, with the rate set by kind, and archives those that have faded too far;
-- links memories that are related but not duplicates;
-- deletes old journal rows, and episodic memories that were archived long ago and never recalled.
+- **Session end:** only the summarising step (stage 1 below).
+- **Before the host compacts its context:** summarising and journal tidying (stages 1 and 2), but not the slower weakening and linking.
 
-Summaries are written by extraction (ranking sentences), not by a language model, unless you turn on the optional LLM-assisted mode. Extraction on messy terminal output can produce disjointed snippets.
+A full cycle runs these stages in order, in the background:
+
+1. **Replay and summarise.** The journal is grouped into episodes (a gap of 15 minutes starts a new one). Each episode gets a short summary plus extracted facts, written through the same gate as any other memory.
+2. **Tidy the journal.** Raw journal rows are deleted 30 days after they were summarised, or 90 days if they never were. The summaries and facts stay.
+3. **Weaken what has gone unused.** Each memory loses strength for the time that has passed since the last pass, at a rate set by its kind. Identity memories are exempt. This runs at most once every six hours, and one pass applies at most 14 days of weakening, so a long break does not wipe out what you knew. A memory that falls too weak is **archived**: it no longer shows up in normal recall, but it is not erased.
+4. **Delete narrowly.** Only archived episodic memories that were never recalled again are deleted for good, after about 45 days. Memories you asked to forget are deleted after about 90 days. Archived facts and procedures are kept, and identity memories are never deleted.
+5. **Link related memories.** Facts, procedures and identity memories that are clearly related but not duplicates get a link, so recalling one can surface its neighbour.
+
+The cycle works in small batches so requests are never blocked behind it, and it has a time budget of about two minutes. If it runs out of time it stops between episodes and resumes next time. If one stage fails, the others still run.
+
+Summaries are written by extraction (ranking sentences), not by a language model, unless you turn on the optional LLM-assisted mode. Extraction on messy terminal output can produce disjointed snippets. "Sleep" is a metaphor for this maintenance job. It has been exercised by automated tests and simulations, not through weeks of real use.
 
 ## A short example session
 
 This is an illustration of the design, using the commands from the [README quick start](../../README.md#quick-start). The hook-driven parts have not been observed in a live Claude Code session yet (see [maturity](#how-mature-is-it)).
 
-**Monday.** You and the agent debate databases. You say: "We decided to use PostgreSQL for the billing service because we need transactions." Decision and causal language count towards the durability score, so a turn like this is a candidate for immediate promotion to a semantic memory (if it scores too low, it still waits in the journal for the sleep cycle). The rest of the chat stays in the journal. That evening the sleep cycle compresses it into an episode summary.
+**Monday.** You and the agent debate databases. You say: "We decided to use PostgreSQL for the billing service because we need transactions." Decision and causal language count towards the durability score, so a turn like this is a candidate for immediate promotion to a semantic memory (if it scores too low, it still waits in the journal for the sleep cycle). The rest of the chat stays in the journal. Once you have been idle for a few minutes, or when the session ends, the sleep cycle compresses it into an episode summary.
 
 Or, deliberately and without hooks:
 
@@ -90,7 +106,7 @@ mnemo recall "which database for billing"
 
 ## What Alethea is not
 
-- Not a replacement for `CLAUDE.md` or Cursor rules. Those hold static ground truth you write by hand (stack, style, commands). Alethea holds dynamic history that is reinforced and decays. It can write a separate, auto-generated file of its strongest memories (`mnemo export-rules`) for the host to load; it never edits your own files.
+- Not a replacement for `CLAUDE.md` or Cursor rules. Those hold static ground truth you write by hand (stack, style, commands). Alethea holds dynamic history that is reinforced and decays, so you do not have to keep writing that history into files by hand. It can write a separate, auto-generated file of its strongest memories (`mnemo export-rules`) for the host to load; it never edits your own files.
 - Not a chat log or a search engine over transcripts. Forgetting is a feature.
 - Not a cloud service. There is no hosted Alethea; nothing is sent anywhere by default.
 - Not multi-user or multi-tenant. It is designed for one person's machine.
@@ -121,9 +137,18 @@ Honest summary, details in [status](../architecture/status.md) and the [traction
 
 Every code review so far was done by AI agents. No human has reviewed the code, and no independent security scan has been run. It is not published on PyPI yet.
 
+Known gaps in what it does today:
+
+- **No supersession.** If a decision changes, the new fact is stored next to the old one; the old one is not marked as replaced.
+- **No pointer memories** ("where to find things").
+- **Dead ends are not reliably remembered.** Automatic capture scores text by keywords, so "Rejected approach: websockets for sync. Too complex." scores zero and stays only in the journal until it is purged. Saving it deliberately with `mnemo remember` works.
+- **Work outside a hooked session is not captured.** Only `mnemo remember` by hand records it.
+- **Cross-tool memory is a design.** Only Claude Code has automatic capture; Cursor gets MCP registration only; Codex, Gemini CLI and Grok are MCP-only; none has been verified live.
+- **Token savings are unmeasured**, and the recall numbers above come from a synthetic corpus.
+
 ## Where to go next
 
-- Try it: [README quick start](../../README.md#quick-start).
+- Try it: [README quick start](../../README.md#quick-start), then the [usage guide](../guides/usage.md).
 - Decide whether it is worth it: [business case](business-case.md).
 - See how it is built: [architecture overview](../architecture/overview.md).
 - Look something up: [API reference](../reference/api.md), [configuration](../reference/configuration.md).
