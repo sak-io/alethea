@@ -1,0 +1,4 @@
+## Documentation (this project)
+- Before opening the PR (or writing the handoff), run the `/docs-sync` workflow: `python3 scripts/check_docs_impact.py --base <base>`, update every document it lists from the code, run the commands you documented, and run the documentation tests (`tests.test_docs_constants`, `tests.test_docs_structure`, `tests.test_docs_interfaces`, `tests.test_docs_api`, `tests.test_docs_links`).
+- Add the line `Docs: updated` (name the documents) or `Docs: not needed - <reason, at least 20 characters>` to the PR description or handoff. A pure refactor, comment or test change may use the second form; a change to a flag, verb, tool, hook, variable, constant, schema, file layout or packaging may not.
+- Decisions that settle a design question get an ADR; gaps and unverified behaviour go in `docs/architecture/status.md`.

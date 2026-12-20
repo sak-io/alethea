@@ -78,6 +78,8 @@ ALETHEA_SLOW_TESTS=1 python3 -m unittest discover -s tests -t .   # adds slow sl
 ALETHEA_PERF=1 python3 -m unittest tests.test_perf          # 10k-memory recall latency
 ```
 
+Documentation is part of every change: [CONTRIBUTING](CONTRIBUTING.md) maps code areas to the documents they owe, and a CI job and the documentation tests fail when they drift.
+
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE).

@@ -48,6 +48,7 @@ The project [README](../README.md) is the front door. This page is the map of ev
 2. [Build plan](architecture/plan.md) and [work breakdown](architecture/work-breakdown.md): the original plan and the task cards T01 to T31.
 3. [Technical details](architecture/technical-details.md) and the [ADRs](#decisions-and-evidence): the design a change must respect.
 4. [Traction checklist](project/traction-checklist.md): the open release items.
+5. [Keeping the documentation current](project/keeping-docs-current.md): which checks fail when code and documents drift, what the pull-request gate does and what stays a matter of judgement; the [contribution rules](../CONTRIBUTING.md) carry the code-to-document mapping.
 
 ## Every document
 
@@ -82,6 +83,7 @@ The project [README](../README.md) is the front door. This page is the map of ev
 | **Project** | |
 | [project/review-guide.md](project/review-guide.md) | What to read, which properties matter, where they are enforced and tested |
 | [project/traction-checklist.md](project/traction-checklist.md) | Release blockers and checks not yet done |
+| [project/keeping-docs-current.md](project/keeping-docs-current.md) | The checks, CI gate and workflow that keep documents in step with code, and what they cannot judge |
 
 ## Decisions and evidence
 
@@ -108,5 +110,5 @@ Architecture decision records, one per significant decision. They live in `docs/
 
 - **Verified versus not.** Documents say plainly what has been run and what has not. Nothing is described as working with a real Claude Code, Cursor, Codex, Gemini, Grok, embedding model, provider, `docker compose` or macOS unless that is stated as verified. The business case tags every claim `[Verified]`, `[Owner]`, `[Assumption]` or `[Unknown]`. Where status lives: [status](architecture/status.md) for the engineering state, the [traction checklist](project/traction-checklist.md) for release items, the [overview](architecture/overview.md#reading-the-design-critically) for design limits.
 - **Every number has a source.** Figures come from the code, the test suite or a recorded measurement; recall numbers are from a synthetic corpus written by the build agents.
-- **Reference must match the code.** `reference/api.md` is guarded by `tests/test_docs_api.py`, and `tests/test_docs_links.py` fails if a relative link or anchor is broken or a document is not listed on this page.
+- **Documents must match the code.** Tests compare the reference pages, the quoted constants, the schema, the module map and the code references with the code, and `tests/test_docs_links.py` fails if a relative link or anchor is broken or a document is not listed on this page; a CI gate asks for a documentation change with every behaviour change. See [keeping the documentation current](project/keeping-docs-current.md).
 - **Folders.** `product/` what and why, `guides/` how to do things, `reference/` look-up material, `architecture/` how it is built plus build notes and status, `adr/` and `specs/` decision records and requirements (paths fixed by the team framework), `project/` release and review material.

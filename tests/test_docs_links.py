@@ -13,7 +13,7 @@ FENCE = re.compile(r"^\s*(```|~~~)")
 
 
 def _md_files():
-    out = [os.path.join(ROOT, "README.md")]
+    out = [os.path.join(ROOT, "README.md"), os.path.join(ROOT, "CONTRIBUTING.md")]
     for base, _dirs, files in os.walk(DOCS):
         out.extend(os.path.join(base, f) for f in files if f.endswith(".md"))
     return sorted(out)
