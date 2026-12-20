@@ -89,6 +89,9 @@ def contains(line, text):
     return re.search(pre + re.escape(text) + post, line) is not None
 
 
+WINDOW = 80  # characters after a code name in which its value must appear
+
+
 def check_row(spec):
     """Return an error message for one table row, or None."""
     refs, expect, anchor, section, doc_key = T.row(spec)
@@ -103,7 +106,22 @@ def check_row(spec):
     if section:
         lo, hi = H.section_range(dl, section)
     anchor = anchor or re.split(r"[.\[]", refs[0].split(".", 1)[1])[0]
-    anchored = [(i + 1, dl[i]) for i in range(lo, hi) if anchor in dl[i]]
+    # For a code-name anchor the value must follow the name closely (a table cell or "NAME = value"), so
+    # another number elsewhere on a long line cannot satisfy the row. Prose rows (overview) look at the line.
+    anchored = []
+    for i in range(lo, hi):
+        line = dl[i]
+        pat = re.escape(anchor)
+        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", anchor):  # a code name: not a part of a longer name
+            pat = r"(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])" % pat
+        starts = [m.start() for m in re.finditer(pat, line)]
+        if not starts:
+            continue
+        if doc_key == "td":
+            seg = " ".join(line[st:st + len(anchor) + WINDOW] for st in starts)
+        else:
+            seg = line
+        anchored.append((i + 1, seg))
     scope = " (section %r)" % section if section else ""
     if not anchored:
         return ("%s: no line%s mentions %r, but the code defines %s = %s. Quote it (or fix the row in "
@@ -143,6 +161,32 @@ class QuotedConstants(unittest.TestCase):
                 problems.append("%s: %s should read %r on a line mentioning %r (lines %s)" % (
                     rel, label, want, anchor, [i for i, _ in hits][:6] or "none"))
         self.assertEqual(problems, [], "\n" + "\n".join(problems))
+
+    def test_no_row_is_vacuous(self):
+        """Perturb every numeric constant (v+1, 2v, v-1): the row must then fail. A row that still passes
+        is satisfied by some other number on the line and would not catch drift."""
+        weak, n = [], 0
+        for spec in T.CONSTANTS + T.OVERVIEW:
+            refs = T.row(spec)[0]
+            if len(refs) != 1 or "[" in refs[0]:
+                continue
+            mod_name, attr = refs[0].rsplit(".", 1)
+            mod = importlib.import_module("alethea." + mod_name)
+            v = getattr(mod, attr)
+            if isinstance(v, bool) or not isinstance(v, (int, float)):
+                continue
+            n += 1
+            try:
+                for nv in (v + 1, v * 2 if v else 1, v - 1):
+                    setattr(mod, attr, nv)
+                    if check_row(spec) is None:
+                        weak.append("%s (%r -> %r)" % (refs[0], v, nv))
+            finally:
+                setattr(mod, attr, v)
+        self.assertGreaterEqual(n, 150)
+        self.assertEqual(weak, [], "\nthese rows still pass when the constant changes, so another number on "
+                                  "the line satisfies them; give the row a tighter anchor, section or "
+                                  "template in tests/data/doc_constants.py:\n" + "\n".join(weak))
 
     def test_every_table_entry_names_an_existing_constant(self):
         # a rename in code must surface as a clear error here, not as a silent skip

@@ -11,9 +11,15 @@ def path(rel):
     return os.path.join(ROOT, *rel.split("/"))
 
 
+_CACHE = {}
+
+
 def read(rel):
-    with open(path(rel), encoding="utf-8") as f:
-        return f.read()
+    """File text, cached per process (the documents do not change while the suite runs)."""
+    if rel not in _CACHE:
+        with open(path(rel), encoding="utf-8") as f:
+            _CACHE[rel] = f.read()
+    return _CACHE[rel]
 
 
 def lines(rel):
