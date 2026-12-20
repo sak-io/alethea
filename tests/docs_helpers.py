@@ -47,3 +47,9 @@ def line_of(doc_lines, needle):
         if needle in line:
             return i
     return None
+
+
+def require(case, needle, haystack, message):
+    """assertIn without dumping the whole haystack into the failure: only `message` is shown."""
+    if needle not in haystack:
+        case.fail(message)

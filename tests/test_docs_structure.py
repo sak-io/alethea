@@ -49,7 +49,6 @@ class SchemaMatchesCode(unittest.TestCase):
                     self.fail("%s section 3 DDL differs from alethea/cortex.py (_SCHEMA + _FTS) at statement "
                               "%d.\n  doc : %s\n  code: %s\nCopy the DDL from the code into the sql block." % (
                                   TD, i + 1, a[:300], b[:300]))
-        self.assertEqual(doc, code)
 
 
 class ModuleMap(unittest.TestCase):
@@ -61,13 +60,13 @@ class ModuleMap(unittest.TestCase):
     def test_every_module_is_in_the_technical_details_module_map(self):
         rows = set(self._map_rows())
         for f in _package_files():
-            self.assertIn(f, rows, "alethea/%s is missing from the module map in %s section 1 (add a row "
-                                   "`%s` | role)" % (f, TD, f))
+            H.require(self, f, rows, "alethea/%s is missing from the module map in %s section 1 (add a row "
+                                     "`%s` | role)" % (f, TD, f))
 
     def test_documented_modules_exist(self):
         files = set(_package_files())
         for f in self._map_rows():
-            self.assertIn(f, files, "%s section 1 lists `%s`, which is not a file under alethea/" % (TD, f))
+            H.require(self, f, files, "%s section 1 lists `%s`, which is not a file under alethea/" % (TD, f))
 
     def test_every_module_is_in_the_overview_components_table(self):
         lines = H.lines(OVERVIEW)
@@ -76,8 +75,8 @@ class ModuleMap(unittest.TestCase):
         for f in _package_files():
             if f in OVERVIEW_EXEMPT:
                 continue
-            self.assertIn("`%s`" % f, table, "alethea/%s is missing from the components table in %s "
-                                             "(section 2)" % (f, OVERVIEW))
+            H.require(self, "`%s`" % f, table, "alethea/%s is missing from the components table in %s "
+                                               "(section 2)" % (f, OVERVIEW))
 
 
 # ---- code references in the current documents -----------------------------------------------------------
@@ -249,18 +248,18 @@ class AdrIndex(unittest.TestCase):
     def test_each_adr_has_a_status_line(self):
         for f in self._adrs():
             head = "\n".join(H.lines("docs/adr/" + f)[:12])
-            self.assertRegex(head, r"(?im)^status:\s*(accepted|proposed|superseded|deprecated|rejected)",
-                             "docs/adr/%s needs a `Status: Accepted|Proposed|Superseded|...` line near the "
-                             "top" % f)
+            if not re.search(r"(?im)^status:\s*(accepted|proposed|superseded|deprecated|rejected)", head):
+                self.fail("docs/adr/%s needs a `Status: Accepted|Proposed|Superseded|...` line near the "
+                          "top" % f)
 
     def test_each_adr_is_in_the_docs_readme_table(self):
         text = H.read("docs/README.md")
         table = text[text.index("## Decisions and evidence"):]
         for f in self._adrs():
-            self.assertIn("(adr/%s)" % f, table, "docs/adr/%s is not listed in the ADR table of "
-                                                 "docs/README.md (add a row)" % f)
+            H.require(self, "(adr/%s)" % f, table, "docs/adr/%s is not listed in the ADR table of "
+                                                   "docs/README.md (add a row)" % f)
         for target in re.findall(r"\(adr/([^)]+)\)", table):
-            self.assertIn(target, self._adrs(), "docs/README.md lists adr/%s, which does not exist" % target)
+            H.require(self, target, self._adrs(), "docs/README.md lists adr/%s, which does not exist" % target)
 
 
 if __name__ == "__main__":

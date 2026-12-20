@@ -142,7 +142,8 @@ class CliDocs(unittest.TestCase):
         text = H.read(USAGE_DOC)
         for name in sorted(subs):
             pat = r"mnemo\s+(?:--\w+\s+)*%s(?![\w-])|`%s[ `\]]" % (re.escape(name), re.escape(name))
-            self.assertRegex(text, pat, "`mnemo %s` is not described in %s" % (name, USAGE_DOC))
+            if not re.search(pat, text):
+                self.fail("`mnemo %s` is not described in %s" % (name, USAGE_DOC))
 
     def test_documented_subcommands_exist(self):
         _parser, subs = _subparsers()
@@ -150,7 +151,7 @@ class CliDocs(unittest.TestCase):
         a = api.index("### Commands")
         table = api[a:api.index("\n## ", a)]
         for name in re.findall(r"^\| `([a-z][a-z-]*)[ `]", table, re.M):
-            self.assertIn(name, subs, "%s documents `mnemo %s`, which the parser does not define" % (API_DOC, name))
+            H.require(self, name, subs, "%s documents `mnemo %s`, which the parser does not define" % (API_DOC, name))
 
 
 def _command_lines(rel):
@@ -229,9 +230,10 @@ class HookEvents(unittest.TestCase):
         hooks_section = "\n".join(lines[lo:hi])
         ref = H.read(HOOKS_REF)
         for e in sorted(events):
-            self.assertIn("| `%s` |" % e, hooks_section,
-                          "hook event %s has no row in the Hooks table of %s section 9" % (e, TD))
-            self.assertRegex(ref, r"\b%s\b" % e, "hook event %s is not covered in %s" % (e, HOOKS_REF))
+            H.require(self, "| `%s` |" % e, hooks_section,
+                      "hook event %s has no row in the Hooks table of %s section 9" % (e, TD))
+            if not re.search(r"\b%s\b" % e, ref):
+                self.fail("hook event %s is not covered in %s" % (e, HOOKS_REF))
         documented = set(re.findall(r"^\| `([A-Z][A-Za-z]+)` \|", hooks_section, re.M))
         self.assertEqual(documented, events, "%s section 9 Hooks table lists events the code does not handle"
                          % TD)
