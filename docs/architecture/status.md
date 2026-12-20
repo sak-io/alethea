@@ -1,11 +1,19 @@
-Status: IN REVIEW (PR #1 whole-branch review; fixes on branch `pr1-fixes`, awaiting re-review and the owner's merge)
-Round: 1 (whole-PR)
-Last review: PR #1 whole-branch review (findings addressed below)
-Updated: 2026-10-21
+Status: the code is on `main`. Read "Known gaps" first; the rest of this file is the build log (newest items last), with dated figures that may be older than the code.
+
+## Known gaps (plain statement)
+
+What the product does not do or has not proven, so no document should claim otherwise:
+- **No supersession.** A changed fact is not marked as replaced; old and new coexist until the old one fades.
+- **No pointer memories** ("where to find things").
+- **Dead ends and rejected approaches are not reliably remembered.** Salience is keyword-based: `Rejected approach: websockets for sync. Too complex.` scores 0 and stays only in the journal (purged after 30 to 90 days). A deliberate `mnemo remember --kind semantic --salience ...` is kept.
+- **Work outside a hooked session is not captured.** Only `mnemo remember` by hand records it.
+- **Cross-tool memory is a design.** Only Claude Code has automatic capture. Cursor is MCP registration only; Codex, Gemini CLI and Grok are MCP-only. None has been verified against a live host.
+- **Token savings against reading documents are unmeasured**, and recall numbers come from a synthetic corpus written by the build agents.
+- **Every review so far was by AI agents.**
 
 ## Core complete (through T21)
 Built: cortex (SQLite+FTS5), hashed n-gram vectors, encode gate and dedup, recall with spreading activation, relevance floor, same-repo boost and `scope`, activation/decay, consolidation and sleep cycle, redaction, daemon (Unix + token-authed TCP), fail-soft client, MCP server (stdio), `mnemo` CLI, briefing.
-Tests: default suite 437 tests (4 skipped: opt-in `ALETHEA_SLOW_TESTS`, `ALETHEA_PERF`), ~40-48 s. Includes `scripts/test_e2e.py` (real daemon process), `scripts/test_concurrency.py` (now via `tests/test_concurrency_wrapper.py`, ~9 s), `tests/test_recall_regression.py`, `tests/test_portability.py`, `tests/test_bench_write.py`.
+Tests: default suite 886 tests with 10 skipped (opt-in `ALETHEA_SLOW_TESTS`, `ALETHEA_PERF`, plus environment-dependent skips), about 2.5 minutes on Python 3.13 and 3.9 (437 tests and ~40 s when this log was first written). Includes `scripts/test_e2e.py` (real daemon process), `scripts/test_concurrency.py` (now via `tests/test_concurrency_wrapper.py`, ~9 s), `tests/test_recall_regression.py`, `tests/test_portability.py`, `tests/test_bench_write.py`.
 Recall corpus (80 memories incl. 20 distractors, 43 cues): recall@3 0.953, top-1 0.884; untuned held-out (30 cues) 0.833; 0 of 19 off-topic/nonsense cues return anything; gates 0.93 / 0.85 / 0.80.
 
 ## PR #1 review follow-ups (this branch)
