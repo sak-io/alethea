@@ -73,7 +73,7 @@ Start at the [documentation home](docs/README.md); it lays out reading paths fro
 ## Tests
 
 ```sh
-python3 -m unittest discover -s tests -t .                 # default suite (886 tests, about 2.5 minutes)
+python3 -m unittest discover -s tests -t .                 # default suite (929 tests, about 2.5 minutes)
 ALETHEA_SLOW_TESTS=1 python3 -m unittest discover -s tests -t .   # adds slow sleep-cycle benchmarks
 ALETHEA_PERF=1 python3 -m unittest tests.test_perf          # 10k-memory recall latency
 ```

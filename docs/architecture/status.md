@@ -13,7 +13,7 @@ What the product does not do or has not proven, so no document should claim othe
 
 ## Core complete (through T21)
 Built: cortex (SQLite+FTS5), hashed n-gram vectors, encode gate and dedup, recall with spreading activation, relevance floor, same-repo boost and `scope`, activation/decay, consolidation and sleep cycle, redaction, daemon (Unix + token-authed TCP), fail-soft client, MCP server (stdio), `mnemo` CLI, briefing.
-Tests: default suite 886 tests with 10 skipped (opt-in `ALETHEA_SLOW_TESTS`, `ALETHEA_PERF`, plus environment-dependent skips), about 2.5 minutes on Python 3.13 and 3.9 (437 tests and ~40 s when this log was first written). Includes `scripts/test_e2e.py` (real daemon process), `scripts/test_concurrency.py` (now via `tests/test_concurrency_wrapper.py`, ~9 s), `tests/test_recall_regression.py`, `tests/test_portability.py`, `tests/test_bench_write.py`.
+Tests: default suite 929 tests with 10 skipped (opt-in `ALETHEA_SLOW_TESTS`, `ALETHEA_PERF`, plus environment-dependent skips), about 2.5 minutes on Python 3.13 and 3.9 (437 tests and ~40 s when this log was first written). Includes `scripts/test_e2e.py` (real daemon process), `scripts/test_concurrency.py` (now via `tests/test_concurrency_wrapper.py`, ~9 s), `tests/test_recall_regression.py`, `tests/test_portability.py`, `tests/test_bench_write.py`.
 Recall corpus (80 memories incl. 20 distractors, 43 cues): recall@3 0.953, top-1 0.907 (0.884 before the hash-salt rename, ADR 0014); untuned held-out (30 cues) 0.833; 0 of 19 off-topic/nonsense cues return anything; gates 0.93 / 0.85 / 0.80.
 
 ## PR #1 review follow-ups
