@@ -93,13 +93,14 @@ class ExplicitFlagTests(Base):
         first = encode.remember(self.cx, self.PLAIN, kind="semantic")
         self.assertNotIn("dead_end", self.cx.get(first["id"])["meta"])
         again = encode.remember(self.cx, self.PLAIN, dead_end=True)
-        self.assertEqual((again["status"], again["id"], again["dead_end"]),
-                         ("reinforced", first["id"], True))
+        self.assertEqual((again["status"], again["id"], again["dead_end"], again["kind"]),
+                         ("reinforced", first["id"], True, "semantic"))
         self.assertIs(self.cx.get(first["id"])["meta"].get("dead_end"), True)
 
     def test_explicit_flag_on_an_episodic_duplicate_makes_it_semantic_identity_is_untouched(self):
         e = encode.encode(self.cx, self.PLAIN, kind="episodic", force=True)
-        encode.remember(self.cx, self.PLAIN, dead_end=True)
+        r = encode.remember(self.cx, self.PLAIN, dead_end=True)
+        self.assertEqual(r["kind"], "semantic")  # the reply says the kind changed
         m = self.cx.get(e["id"])
         self.assertEqual((m["kind"], m["meta"].get("dead_end")), ("semantic", True))
         ident = encode.encode(self.cx, "I am the maintainer of the billing service", kind="identity",

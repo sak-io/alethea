@@ -88,7 +88,7 @@ Automatic capture keeps a rejection when it contains words such as "rejected app
 mnemo remember --dead-end "Rejected approach: polling the queue every second. It melted the database."
 ```
 
-`--dead-end` flags the memory whatever its wording: it is stored as `semantic` (a kind you leave out and that would be inferred as episodic or identity becomes semantic; `--kind procedural` is kept; `--kind episodic` or `identity` with `--dead-end` is refused, exit 2), fades four times more slowly, is never deleted and appears under `[tried]` in the Claude Code briefing. If the text restates an existing memory, that memory is reinforced and also flagged. `--kind` is one of `episodic`, `semantic`, `procedural`, `identity`; `--salience` is a number from 0 to 1 (out of range exits 2). Pass `-` as the text to read stdin. Without `--dead-end`, a memory is flagged only if its text matches the dead-end words above; otherwise it fades at the ordinary rate of its kind (and without `--kind` text with no marker is classified as the fastest-fading kind, episodic).
+`--dead-end` flags the memory whatever its wording: it is stored as `semantic` (a kind you leave out and that would be inferred as episodic or identity becomes semantic; `--kind procedural` is kept; `--kind episodic` or `identity` with `--dead-end` is refused, exit 2), fades four times more slowly, is never deleted, comes back from `recall` and appears under `[tried]` in the Claude Code briefing (archived memories never appear in the briefing). If the text restates an existing memory, that memory is reinforced and also flagged; an episodic one becomes semantic, which makes it fade much more slowly and lets `export-rules` consider it. `--kind` is one of `episodic`, `semantic`, `procedural`, `identity`; `--salience` is a number from 0 to 1 (out of range exits 2). Pass `-` as the text to read stdin. Without `--dead-end`, a memory is flagged only if its text matches the dead-end words above; otherwise it fades at the ordinary rate of its kind (and without `--kind` text with no marker is classified as the fastest-fading kind, episodic).
 
 After about 314 days without being recalled a dead end is archived: it no longer shows up in `recall` or the briefing, but `--archived` searches it on request:
 
@@ -98,7 +98,7 @@ $ mnemo recall --archived "polling the queue"
 <id>  [semantic archived]  Rejected approach: polling the queue every second. It melted the database.
 ```
 
-`--archived` also covers any other archived memory (never one you forgot), applies the same relevance floors, and never reinforces or restores what it finds. The MCP `recall` tool has the same `archived` argument and the MCP `remember` tool a `dead_end` argument. The memory comes back from `recall` and appears in the Claude Code briefing like any other fact. There is no way to mark a memory as superseded: if a fact changes, `remember` the new one and `mnemo forget <id>` the old one.
+`--archived` also covers any other archived memory (never one you forgot), applies the same relevance floors, and never reinforces or restores what it finds. The MCP `recall` tool has the same `archived` argument and the MCP `remember` tool a `dead_end` argument. There is no way to mark a memory as superseded: if a fact changes, `remember` the new one and `mnemo forget <id>` the old one.
 
 ### Recall, forget, dump
 

@@ -408,9 +408,10 @@ def encode(cortex, content, kind=None, salience=None, force=False, deliberate=Fa
     best, dup = _best_duplicate(cortex, content, embedder_id, vec)
     if dup is not None and best >= threshold(embedder_id):
         flagged = _flag_dead_end(cortex, dup) if dead_end else False
+        kind_now = "semantic" if flagged and dup["kind"] == "episodic" else dup["kind"]
         if reinforce:  # False: report the merge target but leave it untouched (T27 distiller)
             cortex.reinforce(dup["id"], REINFORCE_STEP)
-        res = {"status": "reinforced", "id": dup["id"], "similarity": best}
+        res = {"status": "reinforced", "id": dup["id"], "similarity": best, "kind": kind_now}
         if dead_end:
             res["dead_end"] = flagged
         return res

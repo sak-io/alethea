@@ -34,6 +34,8 @@ Parameter validation failures are `{"ok": false, "error": "<message>"}` with one
 
 Common optional scope parameters on write/recall/briefing verbs: `cwd` (string, max 4096), `repo_root` (string, max 4096; when absent it is derived from `cwd`), `session_id` (string, max 4096 on `observe`/`remember`/`reflect`; 256 on `session_end`).
 
+Version note: a daemon older than ADR 0015 ignores the `archived` (`recall`) and `dead_end` (`remember`) parameters without an error, so a newer client (CLI, MCP server) talking to an older daemon silently loses them. Upgrade the package and restart the daemon together.
+
 ### Memory object
 
 Returned by `recall` and `dump`: `id, kind, content, gist, keywords, salience, strength, access_count, created_at, last_access, status, session_id, cwd, repo_root, embedder_id, meta`; `recall` adds `score` and `via`. `kind` is `episodic|semantic|procedural|identity`; `status` is `active|archived|suppressed`.
@@ -43,7 +45,7 @@ Returned by `recall` and `dump`: `id, kind, content, gist, keywords, salience, s
 | Verb | Parameters | Success reply | Verb-specific errors |
 |---|---|---|---|
 | `ping` | none | `{ok, pong: true}` | none. Not counted as activity. |
-| `remember` | `content` (required, max 200000 chars); `kind` (one of the four kinds; inferred if omitted); `salience` (0..1); `meta` (object); `dead_end` (boolean, default false: mark a rejected approach, ADR 0015; kind omitted or inferred episodic/identity becomes `semantic`; on a merge the flag is set on the existing memory); scope | `{ok, status, ...}` where `status` is `created` (`id, kind, salience`), `reinforced` (`id, similarity`: merged into an existing memory) or `rejected` (`reason`: `empty`, `trivial`, `low_salience`). May carry `dedup_window_capped`, and `dead_end` (true, or false when an identity memory was the merge target) when `dead_end` was sent. | `unknown kind`; `meta must be an object`; `dead_end must be a boolean`; `dead_end needs kind semantic or procedural` (an explicit `episodic` or `identity` kind) |
+| `remember` | `content` (required, max 200000 chars); `kind` (one of the four kinds; inferred if omitted); `salience` (0..1); `meta` (object); `dead_end` (boolean, default false: mark a rejected approach, ADR 0015; kind omitted or inferred episodic/identity becomes `semantic`; on a merge the flag is set on the existing memory); scope | `{ok, status, ...}` where `status` is `created` (`id, kind, salience`), `reinforced` (`id, similarity, kind`: merged into an existing memory; `kind` is the kind it has now, which an explicit `dead_end` can change from `episodic` to `semantic`) or `rejected` (`reason`: `empty`, `trivial`, `low_salience`). May carry `dedup_window_capped`, and `dead_end` (true, or false when an identity memory was the merge target) when `dead_end` was sent. | `unknown kind`; `meta must be an object`; `dead_end must be a boolean`; `dead_end needs kind semantic or procedural` (an explicit `episodic` or `identity` kind) |
 | `reflect` | `content` (required); `cited_ids` (list of at most 50 id strings, each max 128); scope | same shape as `remember` | `cited_ids must be a list of at most 50 id strings` |
 | `observe` | `content` (required); `role` (string, max 64); scope | `{ok, journal_id, promoted}`. `journal_id` null when nothing was journalled; `promoted` is the `encode` result dict (`status`, `id`, ...) when the turn was durable enough to be promoted to a memory directly, else null. | none |
 | `recall` | `cue` (max 4096; `query` is accepted as an alias); `k` (1..50, default 8); `scope` (`all` default, `repo`); `reinforce` (boolean, default true); `archived` (boolean, default false: also search archived memories, never forgotten ones; archived hits have `status` `archived` and are never reinforced); `cwd`/`repo_root` | `{ok, results: [memory...]}`. An empty list is a normal answer (relevance floors: nothing returned for off-topic cues). | `scope must be one of: all, repo`; `archived must be a boolean` |
@@ -70,7 +72,8 @@ Result semantics (the session must never break):
 
 | Situation | Result |
 |---|---|
-| daemon down, hung or erroring | normal result, `isError: false`, text `memory offline` |
+| daemon down, hung or erroring (`internal error`, `busy`) | normal result, `isError: false`, text `memory offline` |
+| daemon refuses the request (a bad parameter, for example `dead_end` with kind `episodic`) | `isError: true`, text `not accepted: <the daemon's message>` (`recall`, `remember`, `reflect`) |
 | invalid arguments (unknown/missing argument, wrong type, over a limit) | normal result, `isError: true`, text `invalid arguments: ...` |
 | unknown tool name | JSON-RPC error `-32602` |
 | unknown method | JSON-RPC error `-32601`; malformed request `-32600`; bad JSON `-32700` |

@@ -268,6 +268,15 @@ def _dump(obj):
     return json.dumps(obj, separators=(",", ":"), ensure_ascii=True, allow_nan=False)
 
 
+def _refusal(r):
+    """(text, is_error) for a daemon reply with ok false: a refused request (bad parameter) keeps
+    the daemon's message, anything else (down, hung, internal error) is the fail-soft offline text."""
+    err = r.get("error")
+    if r.get("offline") or not isinstance(err, str) or err in ("internal error", "busy"):
+        return OFFLINE_TEXT, False
+    return "not accepted: %s" % _plain(err, 120), True
+
+
 class Server:
     def __init__(self, env=None, cwd=None):
         self.env = env
@@ -314,13 +323,13 @@ class Server:
                                          "scope": args.get("scope", "all"),
                                          "archived": args.get("archived", False), **scope})
             if not r.get("ok"):
-                return OFFLINE_TEXT, False
+                return _refusal(r)
             return render_recall(r.get("results") or []), False
         if name in ("remember", "reflect"):
             p = {k: v for k, v in args.items() if k in ("content", "kind", "salience", "cited_ids", "dead_end")}
             r = self._forward(name, {**p, **scope})
             if not r.get("ok"):
-                return OFFLINE_TEXT, False
+                return _refusal(r)
             st = r.get("status")
             if st == "rejected":
                 return "not stored (%s)" % _plain(r.get("reason"), 40), False

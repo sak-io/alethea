@@ -162,7 +162,7 @@ class RoundTrip(unittest.TestCase):
         mem = [x for x in self.d.call("dump")["memories"] if x["id"] == mid][0]
         self.assertIs(mem["meta"].get("dead_end"), True)
         text, err = m.tool("remember", content="Whatever episodic", kind="episodic", dead_end=True)
-        self.assertNotIn("created", text)
+        self.assertEqual((text, err), ("not accepted: dead_end needs kind semantic or procedural", True))
         with self.d.alethea.lock:
             self.d.alethea.cortex.set_status(mid, "archived")
         self.assertEqual(m.tool("recall", cue="sharding the ledger by tenant planner")[0],
