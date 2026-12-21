@@ -89,7 +89,7 @@ mnemo remember --kind semantic --salience 0.8 \
   "Rejected approach: polling the queue every second. It melted the database."
 ```
 
-`--kind` is one of `episodic`, `semantic`, `procedural`, `identity`; `--salience` is a number from 0 to 1 (out of range exits 2). Pass `-` as the text to read stdin. The memory then comes back from `recall` and appears in the Claude Code briefing like any other fact (it is not flagged as a dead end, so it fades at the ordinary semantic rate). There is no way to mark a memory as superseded: if a fact changes, `remember` the new one and `mnemo forget <id>` the old one.
+`--kind` is one of `episodic`, `semantic`, `procedural`, `identity`; `--salience` is a number from 0 to 1 (out of range exits 2). Pass `-` as the text to read stdin. The memory then comes back from `recall` and appears in the Claude Code briefing like any other fact (it is flagged as a dead end, with the slower fade, only if its text itself matches the dead-end words above; otherwise it fades at the ordinary rate of its kind). There is no way to mark a memory as superseded: if a fact changes, `remember` the new one and `mnemo forget <id>` the old one.
 
 ### Recall, forget, dump
 

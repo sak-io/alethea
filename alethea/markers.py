@@ -6,17 +6,56 @@ import re
 
 _I = re.IGNORECASE
 
-# Negative knowledge: a rejected approach or dead end (issue #8, ADR 0015). Each alternative
-# names an outcome, not just a word: bare "tried", "failed" or "rejected" do not match.
-_FAILED = r"(?:didn'?t|did\s+not|failed|fails|lost|broke|kept|couldn'?t|could\s+not|was\s+too|too\s+\w+)"
-DEAD_END = re.compile(
-    r"\b(?:rejected\s+(?:approach(?:es)?|option|idea|design|proposal|alternative|solution)|"
-    r"(?:we|i|they|team)\s+(?:then\s+|have\s+|had\s+)?rejected\b|"
-    r"ruled?\s+out|dead[\s-]?ends?|"
-    r"did(?:n'?t|\s+not)\s+work|never\s+worked|"
-    r"abandon(?:ed|ing)?\s+(?:the|this|that|our|an?)\b|"
-    r"(?:gave|give|giving)\s+up\s+on|decided\s+against|"
-    r"tried\b[^.!?\n]{0,80}?\b(?:but|and)\s+(?:it\s+|that\s+|we\s+|they\s+)?" + _FAILED + r")", _I)
+# Negative knowledge: a rejected approach or dead end (issue #8, ADR 0015). Precision over
+# recall, because a false positive becomes a long-lived, never-deleted memory: each alternative
+# needs a technical, approach-like object or an outcome, and a hedge/negation/question guard
+# applies (see _DeadEnd). Bare "tried", "failed", "rejected", "gave up on" do not match.
+_OBJ = (r"(?:approach(?:es)?|options?|ideas?|designs?|librar(?:y|ies)|tools?|frameworks?|solutions?|"
+        r"proposals?|alternatives?|implementations?|architectures?|patterns?|algorithms?|strateg(?:y|ies)|"
+        r"plans?|techniques?|methods?|workarounds?|forks?)")
+_DET = r"(?:(?:the|a|an|this|that|our|their|its)\s+)?(?:[\w-]+\s+){0,2}?"
+_FAILED = (r"(?:didn'?t|did\s+not|failed|fails|lost|broke|kept\s+\w+|couldn'?t|could\s+not|"
+           r"was\s+too\s+(?:slow|complex|brittle|fragile|expensive|flaky|heavy|noisy|hard|risky))")
+_DEAD_END_CORE = re.compile(
+    r"\b(?:rejected\s+" + _OBJ + r"\b|"
+    r"(?:we|i|they)\s+(?:then\s+|have\s+|had\s+)?rejected\s+" + _DET + _OBJ + r"\b|"
+    r"ruled\s+out\b|"
+    r"dead[\s-]?ends?\b(?!\s+(?:street|road|st|job|alley|lane|drive|avenue|sign))|"
+    r"tried\b[^.!?\n]{0,60}?,?\s*(?:but\s+)?(?:it\s+)?did(?:n'?t|\s+not)\s+work|"
+    + _OBJ + r"\b[^.!?\n]{0,40}?(?:did(?:n'?t|\s+not)\s+work|never\s+worked)|"
+    r"abandon(?:ed|ing)\s+" + _DET + _OBJ + r"\b|"
+    r"gave\s+up\s+on\s+" + _DET + _OBJ + r"\b|"
+    r"decided\s+against\s+(?:using|adopting|building|introducing|switching|migrating|moving|writing|"
+    r"vendoring|forking|pinning|going\s+with)\b|"
+    r"tried\b[^.!?\n]{0,80}?\b(?:but|and)\s+(?:it\s+|that\s+|we\s+|they\s+)?" + _FAILED + r"\b)", _I)
+_HEDGE = re.compile(
+    r"\b(?:not|never|yet|if|whether|should|might|maybe|could|would|please|don'?t|haven'?t|hasn'?t|"
+    r"didn'?t|won'?t|can'?t|cannot|unless|until)\b|n't\b", _I)
+_SENT_END = re.compile(r"[.!?\n]")
+
+
+class _DeadEnd:
+    """regex-like object (`search`) wrapping _DEAD_END_CORE with guards: a hedge or negation word
+    earlier in the same sentence (within 60 chars) or a question (sentence ends with '?') cancels
+    the match, so "We have not ruled out Redis yet." and "Have we ruled out Redis?" do not count."""
+
+    pattern = _DEAD_END_CORE.pattern
+
+    def search(self, text):
+        for m in _DEAD_END_CORE.finditer(text or ""):
+            before = text[max(0, m.start() - 60):m.start()]
+            cut = max(before.rfind(c) for c in ".!?\n")
+            before = before[cut + 1:] if cut >= 0 else before
+            if _HEDGE.search(before):
+                continue
+            end = _SENT_END.search(text, m.end())
+            if end is not None and text[end.start()] == "?":
+                continue
+            return m
+        return None
+
+
+DEAD_END = _DeadEnd()
 
 # (name, weight, pattern) amygdala marker table.
 AMYGDALA = [

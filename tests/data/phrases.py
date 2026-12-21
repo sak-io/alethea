@@ -71,7 +71,8 @@ DEAD_ENDS = [
     "We decided against using Redis because it kept losing sessions.",
     "Gave up on the vendored fork; the patches never applied cleanly.",
     "Abandoned the cron approach for the nightly export.",
-    "The retry loop never worked against the throttled endpoint.",
+    "The retry approach never worked against the throttled endpoint.",
+    "We tried Redis for locks but it kept dropping sessions.",
 ]
 
 # Mentions "tried", "failed", "rejected" and the like without rejecting an approach: must not
@@ -85,4 +86,17 @@ NOT_DEAD_ENDS = [
     "we tried calling him but nobody picked up",
     "tried again after lunch",
     "she was abandoned at the station in the film",
+    "We have not ruled out Redis yet.",
+    "Please don't abandon the project.",
+    "I decided against a coffee.",
+    "She gave up on the marathon.",
+    "The meeting didn't work for me, I'll reschedule.",
+    "We rejected the PR from Bob.",
+    "It never worked on my laptop.",
+    "I tried the migration but it was too late to ship it.",
+    "If it didn't work, we should rule out the cache.",
+    "Our deadline ends soon, dead end street.",
+    "We did not reject Redis.",
+    "Have we ruled out Redis?",
+    "Maybe we should abandon the approach if the fix didn't work.",
 ]

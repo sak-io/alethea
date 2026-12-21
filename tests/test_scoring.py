@@ -89,13 +89,16 @@ class DeadEndMarkerTests(unittest.TestCase):
         for t in phrases.NOT_DEAD_ENDS:
             with self.subTest(t=t):
                 self.assertIsNone(markers.DEAD_END.search(t))
+                if markers.RULE.search(t):
+                    continue  # promoted by the older `rule` signal, not newly by the dead-end marker
                 self.assertLess(encode.durability(t), encode.OBSERVE_DURABILITY)
                 self.assertFalse(encode.would_promote(t))
 
     def test_dead_end_regex_is_linear_on_adversarial_input(self):
         import time
         from alethea import markers
-        for text in ("tried " * 2000, "tried " + "x " * 4000 + "but", "ruled " * 3000):
+        for text in ("tried " * 2000, "tried " + "x " * 4000 + "but", "ruled " * 3000, "approach " * 2000,
+                     "gave up on " * 1500, "we rejected the " * 1500, "tried " + "a, " * 3000):
             t0 = time.perf_counter()
             markers.DEAD_END.search(text[:markers.MAX_CHARS])
             self.assertLess(time.perf_counter() - t0, 1.0)
