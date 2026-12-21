@@ -53,7 +53,7 @@ There are two doors.
 
 **Automatic.** With the Claude Code hooks installed, every prompt and every final reply is written to the journal. Most of it stays there until the next sleep cycle. A turn that looks durable (a decision, a correction, a cause) is promoted to a long-term memory immediately.
 
-**Deliberate.** The agent or you calls `remember` or `reflect`. Deliberate writes skip the "is this chatter?" check and get a higher floor, so they are kept. This is also the only way to record work done outside a hooked Claude Code session, and the reliable way to keep a rejected approach.
+**Deliberate.** The agent or you calls `remember` or `reflect`. Deliberate writes skip the "is this chatter?" check and get a higher floor, so they are kept. This is also the only way to record work done outside a hooked Claude Code session, and the way to keep a rejected approach that is worded without a rejection keyword.
 
 Every candidate memory passes the same gate, called `encode()`:
 
@@ -94,7 +94,7 @@ Or, deliberately and without hooks:
 mnemo remember "We decided to use PostgreSQL for the billing service"
 ```
 
-**Thursday.** You ask a new session to add an invoices table. At session start the hook injects a short briefing: who you are first, then the strongest decisions and procedures, then a few recent episodes from this repository. The agent sees the PostgreSQL decision without being told.
+**Thursday.** You ask a new session to add an invoices table. At session start the hook injects a short briefing: who you are first, then the strongest decisions and procedures, then up to three approaches already tried and rejected, then a few recent episodes from this repository. The agent sees the PostgreSQL decision without being told.
 
 **Later.** The agent wonders about a past outage and calls `recall` with a question. Matching memories come back, ranked by how well they match and how strongly they are held; each one returned is strengthened. Relevance floors are designed so that a question unrelated to anything stored returns nothing rather than a weak guess (0 of 19 off-topic cues in the test corpus returned a memory).
 

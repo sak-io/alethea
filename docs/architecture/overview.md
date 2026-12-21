@@ -67,7 +67,7 @@ Automatic (Claude Code hooks):
 2. The daemon redacts the text, caps it (256 KiB per turn) and appends it to the `journal`.
 3. If the turn scores as durable (a decision, a correction, a cause, a constraint), it also goes through `encode()` and may become a long-term memory at once. Otherwise it waits for the sleep cycle.
 
-Durability is judged by keyword markers, so a turn that is important but phrased without them (for example a plain "rejected approach, too complex") scores zero and only stays in the journal until it is purged. (Rejections worded with words such as "rejected approach", "ruled out", "dead end" or "did not work" are recognised and kept as long-lived dead ends.) Work outside a hooked Claude Code session is not captured at all. Both are covered by a deliberate `remember`, below.
+Durability is judged by keyword markers, so a turn that is important but phrased without them (for example "that route was a mistake" or a plain "never use SQLite for the queue") scores zero and only stays in the journal until it is purged. (Rejections worded with words such as "rejected approach", "ruled out", "dead end" or "did not work" are recognised and kept as long-lived dead ends.) Work outside a hooked Claude Code session is not captured at all. Both are covered by a deliberate `remember`, below.
 
 Deliberate (`remember` or `reflect`, via MCP or `mnemo`):
 

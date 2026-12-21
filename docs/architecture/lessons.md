@@ -95,3 +95,8 @@ The 2000-row FTS window in the dedup path is a deliberate, owner-accepted trade-
 - Not covered: DNS resolution is not bounded by socket timeouts (the worker thread bounds the requester); HTTP(S)_PROXY is deliberately ignored, so users behind a mandatory proxy cannot use the adapter; archived/suppressed rows are not migrated.
 
 - Reembed vs the one-slot worker (CI flake, py3.9): foreground recall/remember and a reembed batch share the single embedder worker, so a batch can get a hashed answer from a HEALTHY embedder because the slot was busy. That is contention, not failure: the batch retries every 50 ms (up to 400 times in a row, then it counts) without touching the 5-failure pause. Only real failures (timeout, error, breaker) count. Tests of interleaving use a generous `ALETHEA_EMBEDDER_TIMEOUT`.
+
+## Dead ends (issue #8, ADR 0015)
+- Markers must name an outcome ("did not work", "ruled out", "decided against"), not a bare word: "tried", "failed" and "rejected" alone are everyday chatter and are pinned as non-matches in `tests/data/phrases.py`.
+- Retention needed no schema change: `memories.meta` is JSON, so `meta.dead_end` plus a rate factor in `cortex.downscale_rate` was enough. The 0.25 factor is a proposal for the owner to confirm (ADR 0003).
+- Pitfall hit while editing docs: slicing a section out of `technical-details.md` by the next heading of the wrong level removed sections 6 to 13; the docs tests caught it. Diff against the base after any scripted doc edit.

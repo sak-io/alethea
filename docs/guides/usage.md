@@ -128,7 +128,7 @@ command: <venv>/bin/python3 -I -m alethea.hooks.alethea_hook
 
 Running it again prints `unchanged: ... (Alethea hooks already installed)`. The hooks run the interpreter that installed Alethea, so reinstall the hooks if you move or recreate the virtual environment. `mnemo install claude-code --mcp` also registers the MCP server by running `claude mcp add` (verified here with the `claude` CLI against a temporary HOME; it exits 1 if registration fails, and if `claude` is not on PATH it prints the command instead). Full detail: [integrations/claude-code/README.md](../../integrations/claude-code/README.md).
 
-What the hooks do: `SessionStart` injects a briefing (identity first, then the strongest decisions and procedures) and starts the daemon if it is down; `UserPromptSubmit` and `Stop` journal your prompt and the final reply; `SessionEnd` triggers consolidation; `PreCompact` triggers a light sleep. They always exit 0 and never block a session. `ALETHEA_HOOK_DEBUG=1` makes a hook print one diagnostic line on stderr (`alethea-hook: ok 8ms`).
+What the hooks do: `SessionStart` injects a briefing (identity first, then the strongest decisions and procedures, then up to three `[tried]` lines for rejected approaches, then recent episodes) and starts the daemon if it is down; `UserPromptSubmit` and `Stop` journal your prompt and the final reply; `SessionEnd` triggers consolidation; `PreCompact` triggers a light sleep. They always exit 0 and never block a session. `ALETHEA_HOOK_DEBUG=1` makes a hook print one diagnostic line on stderr (`alethea-hook: ok 8ms`).
 
 The source repository itself does not enable hooks, so cloning it never records your sessions ([ADR 0009](../adr/0009-hooks-ship-with-the-package.md)).
 
