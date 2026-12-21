@@ -63,7 +63,12 @@ TOOLS = {
                   "description": "Maximum number of memories to return (default 5)."},
             "scope": {"type": "string", "enum": ["all", "repo"], "default": "all",
                       "description": "all (default; current repo boosted) or repo (only "
-                                     "memories of the current repository)."}},
+                                     "memories of the current repository)."},
+            "archived": {"type": "boolean", "default": False,
+                         "description": "Also search archived (long-unused) memories, for "
+                                        "example to check whether an approach was already "
+                                        "tried and rejected. They are labelled archived and "
+                                        "are not reinforced."}},
             ["cue"])},
     "remember": {
         "description": "Store a durable fact, decision or procedure in long-term memory.",
@@ -73,7 +78,12 @@ TOOLS = {
             "kind": {"type": "string", "enum": ["episodic", "semantic", "procedural", "identity"],
                      "description": "Optional memory kind; inferred when omitted."},
             "salience": {"type": "number", "minimum": 0, "maximum": 1,
-                         "description": "Optional importance from 0 to 1."}},
+                         "description": "Optional importance from 0 to 1."},
+            "dead_end": {"type": "boolean", "default": False,
+                         "description": "True for a rejected approach or dead end: it is kept "
+                                        "longer, never deleted and listed as already tried at "
+                                        "session start. Kind must be semantic or procedural "
+                                        "(or omitted)."}},
             ["content"])},
     "reflect": {
         "description": "Store an insight that generalises earlier memories, linking it to them.",
@@ -164,8 +174,8 @@ def render_recall(results):
             continue
         text = _plain(m.get("gist") or m.get("content"), MAX_ITEM_CHARS)
         if text:
-            items.append("- [%s] (id %s) %s" % (_plain(m.get("kind"), 16),
-                                                _plain(m.get("id"), 64), text))
+            label = _plain(m.get("kind"), 16) + (", archived" if m.get("status") == "archived" else "")
+            items.append("- [%s] (id %s) %s" % (label, _plain(m.get("id"), 64), text))
     if not items:
         return "no matching memories"
     out = RECALL_HEADER + "\n" + "\n".join(items)
@@ -214,6 +224,8 @@ def _check(args, spec):
             ok = isinstance(v, int) and not isinstance(v, bool)
         elif t == "number":
             ok = isinstance(v, (int, float)) and not isinstance(v, bool) and v == v
+        elif t == "boolean":
+            ok = isinstance(v, bool)
         else:
             ok = isinstance(v, list)
         if not ok:
@@ -228,6 +240,8 @@ def _check(args, spec):
         elif t in ("integer", "number"):
             if v < p.get("minimum", v) or v > p.get("maximum", v):
                 raise ArgError("%s out of range [%s, %s]" % (k, p.get("minimum"), p.get("maximum")))
+        elif t == "boolean":
+            pass
         else:
             if len(v) > p["maxItems"] or not all(
                     isinstance(i, str) and len(i) <= p["items"]["maxLength"] for i in v):
@@ -297,12 +311,13 @@ class Server:
         scope = self._scope(args)
         if name == "recall":
             r = self._forward("recall", {"cue": args["cue"], "k": args.get("k", 5),
-                                         "scope": args.get("scope", "all"), **scope})
+                                         "scope": args.get("scope", "all"),
+                                         "archived": args.get("archived", False), **scope})
             if not r.get("ok"):
                 return OFFLINE_TEXT, False
             return render_recall(r.get("results") or []), False
         if name in ("remember", "reflect"):
-            p = {k: v for k, v in args.items() if k in ("content", "kind", "salience", "cited_ids")}
+            p = {k: v for k, v in args.items() if k in ("content", "kind", "salience", "cited_ids", "dead_end")}
             r = self._forward(name, {**p, **scope})
             if not r.get("ok"):
                 return OFFLINE_TEXT, False

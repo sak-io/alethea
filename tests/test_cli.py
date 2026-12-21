@@ -50,6 +50,23 @@ class RoundTrip(WithDaemon):
         self.assertIn("not found", r.stderr)
         self.assertEqual(r.stdout, "")
 
+    def test_dead_end_flag_and_archived_recall(self):
+        r = run(self.home, "remember", "--dead-end", "Polling the queue every second melted the database.")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        mid = r.stdout.strip()
+        m = [x for x in self.d.call("dump")["memories"] if x["id"] == mid][0]
+        self.assertIs(m["meta"].get("dead_end"), True)
+        r = run(self.home, "remember", "--dead-end", "--kind", "episodic", "some text here")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("--dead-end needs", r.stderr)
+        with self.d.alethea.lock:
+            self.d.alethea.cortex.set_status(mid, "archived")
+        r = run(self.home, "recall", "polling the queue melted the database")
+        self.assertEqual((r.returncode, r.stdout), (0, ""))
+        r = run(self.home, "recall", "--archived", "polling the queue melted the database")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("%s  [semantic archived]  Polling" % mid, r.stdout)
+
     def test_status_counts_and_fields(self):
         run(self.home, "remember", "Never delete the walrus index on friday")
         r = run(self.home, "status")

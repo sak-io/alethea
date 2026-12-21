@@ -306,11 +306,14 @@ class Alethea:
         meta = p.get("meta")
         if meta is not None and not isinstance(meta, dict):
             raise BadRequest("meta must be an object")
+        dead_end = _bool(p, "dead_end")
+        if dead_end and kind in ("episodic", "identity"):
+            raise BadRequest("dead_end needs kind semantic or procedural")
         kw = self._write_kw(p)
         emb = encode.embed_for(content)  # before the lock: an embedder is never called under it
         with self.lock:
             r = encode.remember(self.cortex, content, kind=kind, salience=sal, meta=meta,
-                                embedded=emb, **kw)
+                                embedded=emb, dead_end=dead_end, **kw)
         return dict(r, ok=True)
 
     def v_reflect(self, p):
@@ -346,7 +349,8 @@ class Alethea:
         emb = recall.embed_cue(cue)  # before the lock
         with self.lock:
             res = recall.recall(self.cortex, cue, k=k, reinforce=_bool(p, "reinforce", True),
-                                repo_root=root, cwd=cwd, scope=scope, embedded=emb)
+                                repo_root=root, cwd=cwd, scope=scope, embedded=emb,
+                                archived=_bool(p, "archived"))
         return {"ok": True, "results": [_public(m) for m in res]}
 
     def v_briefing(self, p):

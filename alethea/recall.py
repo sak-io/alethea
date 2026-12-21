@@ -119,7 +119,7 @@ def embed_cue(cue, relevance_floor=True, embedder_id=None):
 
 
 def candidates(cortex, cue, pool=POOL, embedder_id=None, relevance_floor=True,
-               fts_window=None, embedded=None):
+               fts_window=None, embedded=None, archived=False):
     """Fused, scored active memories (dicts + lex/sem/relevance/score), best first.
 
     No reinforcement. Vector channel: only rows with the same embedder_id among the
@@ -129,10 +129,14 @@ def candidates(cortex, cue, pool=POOL, embedder_id=None, relevance_floor=True,
     disables the semantic-only relevance floor (encode's novelty/dedup wants every neighbour).
     `fts_window=N` limits the FTS channel to the N newest rows (the write path uses it:
     FTS ranking is O(corpus) on word-overlapping text); None = whole corpus (recall).
+    `archived=True` (explicit opt-in, ADR 0015) also admits `archived` rows (never `suppressed`);
+    the relevance floors are unchanged. The vector window still prefers recently touched rows,
+    so an old archived memory is reliably reachable through the lexical channel only.
     """
     cue = _cap(cue)
     if not cue.strip():
         return []
+    ok_status = ("active", "archived") if archived else ("active",)
     pool = max(1, int(pool))
     lex = {}
     seen = {}  # id -> memory dict fetched once (avoids a second get per hit)
@@ -141,7 +145,7 @@ def candidates(cortex, cue, pool=POOL, embedder_id=None, relevance_floor=True,
         hits = (cortex.search_fts(q, limit=pool * 4) if fts_window is None
                 else cortex.search_fts(q, limit=pool * 4, recent=fts_window))
         seen = cortex.get_many(hits)
-        active = [mid for mid in hits if mid in seen and seen[mid]["status"] == "active"]
+        active = [mid for mid in hits if mid in seen and seen[mid]["status"] in ok_status]
         n = len(active)
         for i, mid in enumerate(active):
             lex[mid] = 1.0 - i / n
@@ -158,8 +162,9 @@ def candidates(cortex, cue, pool=POOL, embedder_id=None, relevance_floor=True,
     sem_gain = vectorize.tuning(embedder_id, "SEM_GAIN", SEM_GAIN)
     sem_min = vectorize.tuning(embedder_id, "SEM_MIN_COS", SEM_MIN_COS)
     rows = cortex.db.execute(
-        "SELECT id, vector FROM memories WHERE status='active' AND embedder_id=? "
-        "AND vector IS NOT NULL ORDER BY last_access DESC, rowid DESC LIMIT ?",
+        "SELECT id, vector FROM memories WHERE " + ("status IN ('active','archived')" if archived
+                                                      else "status='active'")
+        + " AND embedder_id=? AND vector IS NOT NULL ORDER BY last_access DESC, rowid DESC LIMIT ?",
         (embedder_id, max(pool * 4, VECTOR_WINDOW_MIN))).fetchall()
     vecs = [r["vector"] for r in rows]
     for r, s in zip(rows, vectorize.cosine_many(qv, vecs)):
@@ -197,7 +202,7 @@ def candidates(cortex, cue, pool=POOL, embedder_id=None, relevance_floor=True,
             for x in batch:
                 seen[x] = got.get(x)
         m = seen[mid]
-        if m is None or m["status"] != "active":
+        if m is None or m["status"] not in ok_status:
             continue
         if relevance_floor and not sem_ok and not _covers(m, stems):
             continue
@@ -258,8 +263,12 @@ def _identity_rows(cortex, k):
 
 
 def recall(cortex, cue, k=K, pool=POOL, reinforce=True, embedder_id=None,
-           repo_root=None, cwd=None, scope="all", embedded=None):
+           repo_root=None, cwd=None, scope="all", embedded=None, archived=False):
     """Return up to k results, each with `via` in {identity, hit, spread}; reinforce them.
+
+    `archived=True` also searches archived memories (explicit opt-in; the default hides them).
+    An archived hit is returned with status "archived" and is NEVER reinforced or reactivated
+    by this call, so recalling it neither resets its clock nor restores it (ADR 0015).
 
     Same-repo hits get a SCOPE_BOOST score multiplier (soft); scope="repo" additionally
     drops everything not in the session's repo/cwd (hard filter).
@@ -279,7 +288,8 @@ def recall(cortex, cue, k=K, pool=POOL, reinforce=True, embedder_id=None,
             m["via"] = "identity"
             seen.add(m["id"])
             results.append(m)
-    hits = candidates(cortex, cue, pool=pool, embedder_id=embedder_id, embedded=embedded)
+    hits = candidates(cortex, cue, pool=pool, embedder_id=embedder_id, embedded=embedded,
+                      archived=archived)
     if repo_root or cwd:
         for m in hits:
             if in_scope(m):
@@ -304,6 +314,8 @@ def recall(cortex, cue, k=K, pool=POOL, reinforce=True, embedder_id=None,
                 results.append(m)
     if reinforce:
         for m in results:
+            if m.get("status") == "archived":
+                continue  # reading an archived memory never revives it
             cortex.reinforce(m["id"], SPREAD_BOOST if m["via"] == "spread" else HIT_BOOST)
     return results
 

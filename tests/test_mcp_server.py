@@ -149,6 +149,30 @@ class RoundTrip(unittest.TestCase):
         a.close()
         b.close()
 
+    def test_dead_end_remember_and_archived_recall_through_mcp(self):
+        m = Mcp(self.d.home, cwd=self.repo)
+        m.init()
+        tools = {t["name"]: t for t in m.rpc("tools/list")["result"]["tools"]}
+        self.assertEqual(tools["remember"]["inputSchema"]["properties"]["dead_end"]["type"], "boolean")
+        self.assertEqual(tools["recall"]["inputSchema"]["properties"]["archived"]["type"], "boolean")
+        text, err = m.tool("remember", content="Sharding the ledger by tenant melted the planner.",
+                           dead_end=True)
+        self.assertFalse(err)
+        mid = text.split("id ")[1].rstrip(")")
+        mem = [x for x in self.d.call("dump")["memories"] if x["id"] == mid][0]
+        self.assertIs(mem["meta"].get("dead_end"), True)
+        text, err = m.tool("remember", content="Whatever episodic", kind="episodic", dead_end=True)
+        self.assertNotIn("created", text)
+        with self.d.alethea.lock:
+            self.d.alethea.cortex.set_status(mid, "archived")
+        self.assertEqual(m.tool("recall", cue="sharding the ledger by tenant planner")[0],
+                         "no matching memories")
+        text, _ = m.tool("recall", cue="sharding the ledger by tenant planner", archived=True)
+        self.assertTrue(text.startswith(mcp_server.RECALL_HEADER + "\n- [semantic, archived] (id "), text)
+        text, err = m.tool("recall", cue="x", archived="yes")
+        self.assertTrue(err)
+        m.close()
+
     def test_per_call_cwd_resolves_its_own_root(self):
         other = git_repo()
         self.addCleanup(shutil.rmtree, other, True)

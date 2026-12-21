@@ -98,5 +98,5 @@ The 2000-row FTS window in the dedup path is a deliberate, owner-accepted trade-
 
 ## Dead ends (issue #8, ADR 0015)
 - Markers must name an outcome ("did not work", "ruled out", "decided against"), not a bare word: "tried", "failed" and "rejected" alone are everyday chatter and are pinned as non-matches in `tests/data/phrases.py`.
-- Retention needed no schema change: `memories.meta` is JSON, so `meta.dead_end` plus a rate factor in `cortex.downscale_rate` was enough. The 0.25 factor is a proposal for the owner to confirm (ADR 0003).
+- Retention needed no schema change: `memories.meta` is JSON, so `meta.dead_end` plus a rate factor in `cortex.downscale_rate` was enough. The 0.25 factor was confirmed by the owner (ADR 0003, 2026-12-21). Archived recall is an opt-in (`archived`) that skips reinforcement for archived hits, so reading an old note neither resets its clock nor restores it.
 - Pitfall hit while editing docs: slicing a section out of `technical-details.md` by the next heading of the wrong level removed sections 6 to 13; the docs tests caught it. Diff against the base after any scripted doc edit.

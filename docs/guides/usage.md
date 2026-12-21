@@ -78,18 +78,27 @@ $ mnemo recall "which database for billing"
 2edaac7c8db749ac8c713596907744e6  [semantic]  We decided to use PostgreSQL for the billing service
 ```
 
-`remember` prints the memory id. If the text restates an existing memory, that memory is reinforced and its id is printed instead; flags such as `--kind` do not change the older memory.
+`remember` prints the memory id. If the text restates an existing memory, that memory is reinforced and its id is printed instead; flags such as `--kind` do not change the older memory (only `--dead-end` does: it flags it).
 
 ### Saving a rejected approach or dead end
 
-Automatic capture keeps a rejection when it contains words such as "rejected approach", "ruled out", "dead end", "did not work", "decided against" or "gave up on": it is stored as a semantic memory, fades more slowly than ordinary facts, is never deleted and is listed under `[tried]` in the Claude Code briefing. A rejection worded without such words, or a plain prohibition such as `Never use SQLite for the job queue`, stays in the journal until it is purged. Save those on purpose, and set the kind and salience yourself, because without `--kind` such text is classified as the fastest-fading kind (episodic) with the default salience floor:
+Automatic capture keeps a rejection when it contains words such as "rejected approach", "ruled out", "dead end", "did not work", "decided against" or "gave up on": it is stored as a semantic memory, fades more slowly than ordinary facts, is never deleted and is listed under `[tried]` in the Claude Code briefing. A rejection worded without such words, or a plain prohibition such as `Never use SQLite for the job queue`, stays in the journal until it is purged. Save those on purpose with `--dead-end`:
 
 ```sh
-mnemo remember --kind semantic --salience 0.8 \
-  "Rejected approach: polling the queue every second. It melted the database."
+mnemo remember --dead-end "Rejected approach: polling the queue every second. It melted the database."
 ```
 
-`--kind` is one of `episodic`, `semantic`, `procedural`, `identity`; `--salience` is a number from 0 to 1 (out of range exits 2). Pass `-` as the text to read stdin. The memory then comes back from `recall` and appears in the Claude Code briefing like any other fact (it is flagged as a dead end, with the slower fade, only if its text itself matches the dead-end words above; otherwise it fades at the ordinary rate of its kind). There is no way to mark a memory as superseded: if a fact changes, `remember` the new one and `mnemo forget <id>` the old one.
+`--dead-end` flags the memory whatever its wording: it is stored as `semantic` (a kind you leave out and that would be inferred as episodic or identity becomes semantic; `--kind procedural` is kept; `--kind episodic` or `identity` with `--dead-end` is refused, exit 2), fades four times more slowly, is never deleted and appears under `[tried]` in the Claude Code briefing. If the text restates an existing memory, that memory is reinforced and also flagged. `--kind` is one of `episodic`, `semantic`, `procedural`, `identity`; `--salience` is a number from 0 to 1 (out of range exits 2). Pass `-` as the text to read stdin. Without `--dead-end`, a memory is flagged only if its text matches the dead-end words above; otherwise it fades at the ordinary rate of its kind (and without `--kind` text with no marker is classified as the fastest-fading kind, episodic).
+
+After about 314 days without being recalled a dead end is archived: it no longer shows up in `recall` or the briefing, but `--archived` searches it on request:
+
+```text
+$ mnemo recall "polling the queue"
+$ mnemo recall --archived "polling the queue"
+<id>  [semantic archived]  Rejected approach: polling the queue every second. It melted the database.
+```
+
+`--archived` also covers any other archived memory (never one you forgot), applies the same relevance floors, and never reinforces or restores what it finds. The MCP `recall` tool has the same `archived` argument and the MCP `remember` tool a `dead_end` argument. The memory comes back from `recall` and appears in the Claude Code briefing like any other fact. There is no way to mark a memory as superseded: if a fact changes, `remember` the new one and `mnemo forget <id>` the old one.
 
 ### Recall, forget, dump
 
@@ -98,7 +107,7 @@ $ mnemo recall "websockets" -k 3 --scope repo --no-reinforce
 <id>  [semantic]  Rejected approach: websockets for the sync channel. Too complex to operate.
 ```
 
-- `recall CUE [-k N] [--scope all|repo] [--no-reinforce]`: one line per hit, `id  [kind]  gist`. Each hit is strengthened unless `--no-reinforce`. `-k` is 1 to 50 (`k out of range [1, 50]`, exit 1, otherwise). `--scope repo` limits results to the git repository you are standing in; the default boosts the current repo but searches everything. An empty result is a normal answer (exit 0, no output): off-topic cues return nothing.
+- `recall CUE [-k N] [--scope all|repo] [--no-reinforce] [--archived]`: one line per hit, `id  [kind]  gist`. Each hit is strengthened unless `--no-reinforce`; with `--archived` the output also lists archived memories as `[kind archived]`, which are never strengthened. `-k` is 1 to 50 (`k out of range [1, 50]`, exit 1, otherwise). `--scope repo` limits results to the git repository you are standing in; the default boosts the current repo but searches everything. An empty result is a normal answer (exit 0, no output): off-topic cues return nothing.
 - `forget ID`: suppresses the memory (it stops being recalled; the sleep cycle deletes it for good after about 90 days, except identity memories). Unknown id: `mnemo: not found`, exit 1.
 - `dump [--kind K] [--status active|archived|suppressed] [--limit N] [--offset N]`: lists memories, `id  [kind/status]  content`, up to 500 per call.
 - `sleep [--quick]`: runs a consolidation cycle now and prints `sleep cycle done`. `--quick` skips the weakening and linking stages. `mnemo --json sleep` prints the per-stage counts.
@@ -153,7 +162,7 @@ It writes nothing: paste the snippet into the host's MCP configuration (the host
 
 ### MCP tools
 
-`recall` (cue, optional `k`, `scope`), `remember` (content, optional `kind`, `salience`), `reflect` (content, optional `cited_ids`), `forget` (id) and `alethea_status`. With `ALETHEA_LLM_CONSOLIDATE` on, two more appear: `alethea_consolidate_pending` and `alethea_distill_submit`. All accept optional `cwd` and `session_id`. If the daemon is down a tool answers `memory offline` and does not fail the session. The server speaks JSON-RPC over stdio (`alethea-mcp`); arguments and limits are in the [API reference](../reference/api.md#2-mcp-server).
+`recall` (cue, optional `k`, `scope`, `archived`), `remember` (content, optional `kind`, `salience`, `dead_end`), `reflect` (content, optional `cited_ids`), `forget` (id) and `alethea_status`. With `ALETHEA_LLM_CONSOLIDATE` on, two more appear: `alethea_consolidate_pending` and `alethea_distill_submit`. All accept optional `cwd` and `session_id`. If the daemon is down a tool answers `memory offline` and does not fail the session. The server speaks JSON-RPC over stdio (`alethea-mcp`); arguments and limits are in the [API reference](../reference/api.md#2-mcp-server).
 
 ## Sync-back files
 
@@ -189,8 +198,8 @@ Global flags: `--json` (JSON on stdout), `--strict` (also `MNEMO_STRICT=1`). Res
 |---|---|
 | `status` | |
 | `up` | `--timeout S` |
-| `remember CONTENT` | `--kind {episodic,semantic,procedural,identity}`, `--salience 0..1`; `-` reads stdin; max 200000 characters |
-| `recall CUE` | `-k N`, `--scope {all,repo}`, `--no-reinforce`; `-` reads stdin; max 4096 characters |
+| `remember CONTENT` | `--kind {episodic,semantic,procedural,identity}`, `--salience 0..1`, `--dead-end`; `-` reads stdin; max 200000 characters |
+| `recall CUE` | `-k N`, `--scope {all,repo}`, `--no-reinforce`, `--archived`; `-` reads stdin; max 4096 characters |
 | `forget ID` | |
 | `dump` | `--kind`, `--status`, `--limit N`, `--offset N` |
 | `sleep` | `--quick` |

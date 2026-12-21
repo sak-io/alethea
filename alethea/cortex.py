@@ -23,8 +23,8 @@ MIN_STRENGTH = 1e-3
 DOWNSCALE_FACTOR = 0.93
 # Downscale periods per day, per kind (ADR 0003 item 4: d_kind/0.5). Uniform option: all 1.0.
 DOWNSCALE_RATE = {"episodic": 1.0, "semantic": 0.4, "procedural": 0.2, "identity": 0.0}
-# Dead ends (meta.dead_end, ADR 0015) shrink at this fraction of their kind's rate. PROPOSED by
-# the developer; decay constants are an owner decision (ADR 0003), so the owner should confirm.
+# Dead ends (meta.dead_end, ADR 0015) shrink at this fraction of their kind's rate. Confirmed by
+# the owner on 2026-12-21 (decay constants are an owner decision, ADR 0003).
 DEAD_END_RATE_FACTOR = 0.25
 UNIFORM_RATE = {"episodic": 1.0, "semantic": 1.0, "procedural": 1.0, "identity": 0.0}
 RECENCY_WEIGHT = 0.3

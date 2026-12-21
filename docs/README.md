@@ -105,7 +105,7 @@ Architecture decision records, one per significant decision. They live in `docs/
 | [0012](adr/0012-llm-distillation.md) | Optional LLM distillation |
 | [0013](adr/0013-docker-sidecar-packaging.md) | Docker sidecar packaging |
 | [0014](adr/0014-hash-salt-version-and-semantic-floor.md) | Hash salt, embedder id `hashed-ngram-v2:512`, semantic floor |
-| [0015](adr/0015-dead-end-retention.md) | Dead-end markers, slower decay (proposed), never pruned, briefing section |
+| [0015](adr/0015-dead-end-retention.md) | Dead-end markers, slower decay (owner-confirmed 0.25), never pruned, briefing section, archived recall, `dead_end` remember flag |
 
 ## Conventions
 

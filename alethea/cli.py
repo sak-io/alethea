@@ -78,10 +78,15 @@ def build_parser():
     s.add_argument("--scope", choices=["all", "repo"], default="all",
                    help="all (default, same-repo boosted) or repo (only this repo)")
     s.add_argument("--no-reinforce", action="store_true", help="do not strengthen hits")
+    s.add_argument("--archived", action="store_true",
+                   help="also search archived memories (labelled, never reinforced)")
     s = add("remember", "store a memory")
     s.add_argument("content", help="text, or '-' for stdin")
     s.add_argument("--kind", choices=["episodic", "semantic", "procedural", "identity"])
     s.add_argument("--salience", type=_unit, default=None, help="0..1")
+    s.add_argument("--dead-end", action="store_true",
+                   help="mark a rejected approach: kept longer, never deleted, listed as tried "
+                        "(kind must be semantic or procedural)")
     s = add("forget", "forget a memory by id")
     s.add_argument("id")
     s = add("dump", "list stored memories")
@@ -296,11 +301,13 @@ def cmd_recall(args):
         p["reinforce"] = False
     if args.scope != "all":
         p["scope"] = args.scope
+    if args.archived:
+        p["archived"] = True
 
     def fmt(r):
         for m in r.get("results") or []:
-            _out("%s  [%s]  %s" % (m.get("id"), m.get("kind"),
-                                   _oneline(m.get("gist") or m.get("content"))))
+            tag = str(m.get("kind")) + (" archived" if m.get("status") == "archived" else "")
+            _out("%s  [%s]  %s" % (m.get("id"), tag, _oneline(m.get("gist") or m.get("content"))))
     return _finish(client.cli_call("recall", p), args, fmt)
 
 
@@ -317,6 +324,11 @@ def cmd_remember(args):
         p["kind"] = args.kind
     if args.salience is not None:
         p["salience"] = args.salience
+    if args.dead_end:
+        if args.kind in ("episodic", "identity"):
+            _err("--dead-end needs --kind semantic or procedural (or no --kind)")
+            return EXIT_USAGE
+        p["dead_end"] = True
 
     def fmt(r):
         _out(str(r.get("id") or r.get("memory_id") or "stored"))

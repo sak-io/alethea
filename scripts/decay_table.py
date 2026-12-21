@@ -29,7 +29,7 @@ def render():
         rows.append("| %s | %s | %s | %s | %s |" % (k, c.DECAY[k], cell(c.UNIFORM_RATE),
                                                    cell(c.DOWNSCALE_RATE), c.DOWNSCALE_RATE[k]))
     rows += ["", "Dead ends (`meta.dead_end`, ADR 0015) shrink at `DEAD_END_RATE_FACTOR` = %s of their "
-             "kind's rate (**proposed**, owner to confirm):" % c.DEAD_END_RATE_FACTOR, "",
+             "kind's rate (owner-confirmed, 2026-12-21):" % c.DEAD_END_RATE_FACTOR, "",
              "| kind | per-kind rate/day | days to archive (s=.5/.2/.8) |", "|---|---|---|"]
     for k in ("semantic", "procedural"):
         rate = c.DOWNSCALE_RATE[k] * c.DEAD_END_RATE_FACTOR

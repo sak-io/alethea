@@ -69,6 +69,94 @@ class MergePathTests(Base):
         self.assertIs(self.cx.get(first["id"])["meta"].get("dead_end"), True)
 
 
+class ExplicitFlagTests(Base):
+    PLAIN = "Polling the queue every second melted the database."  # no dead-end marker
+
+    def test_flag_works_for_text_without_markers_and_defaults_to_semantic(self):
+        r = encode.remember(self.cx, self.PLAIN, dead_end=True)
+        m = self.cx.get(r["id"])
+        self.assertEqual((m["kind"], m["meta"].get("dead_end"), r.get("dead_end")),
+                         ("semantic", True, True))
+
+    def test_inferred_episodic_is_coerced_and_explicit_bad_kind_is_rejected(self):
+        self.assertEqual(encode.classify("went for a walk with bob"), "episodic")
+        r = encode.remember(self.cx, "went for a walk with bob, a dead end for the demo", dead_end=True)
+        self.assertEqual(self.cx.get(r["id"])["kind"], "semantic")
+        for kind in ("episodic", "identity"):
+            with self.assertRaises(ValueError):
+                encode.remember(self.cx, self.PLAIN + " " + kind, kind=kind, dead_end=True)
+        r = encode.remember(self.cx, "Always run the old build step manually", kind="procedural",
+                            dead_end=True)
+        self.assertEqual(self.cx.get(r["id"])["kind"], "procedural")
+
+    def test_explicit_flag_sets_it_on_the_memory_it_merges_into(self):
+        first = encode.remember(self.cx, self.PLAIN, kind="semantic")
+        self.assertNotIn("dead_end", self.cx.get(first["id"])["meta"])
+        again = encode.remember(self.cx, self.PLAIN, dead_end=True)
+        self.assertEqual((again["status"], again["id"], again["dead_end"]),
+                         ("reinforced", first["id"], True))
+        self.assertIs(self.cx.get(first["id"])["meta"].get("dead_end"), True)
+
+    def test_explicit_flag_on_an_episodic_duplicate_makes_it_semantic_identity_is_untouched(self):
+        e = encode.encode(self.cx, self.PLAIN, kind="episodic", force=True)
+        encode.remember(self.cx, self.PLAIN, dead_end=True)
+        m = self.cx.get(e["id"])
+        self.assertEqual((m["kind"], m["meta"].get("dead_end")), ("semantic", True))
+        ident = encode.encode(self.cx, "I am the maintainer of the billing service", kind="identity",
+                              force=True)
+        r = encode.remember(self.cx, "I am the maintainer of the billing service", dead_end=True)
+        self.assertEqual((r["status"], r["dead_end"]), ("reinforced", False))
+        self.assertNotIn("dead_end", self.cx.get(ident["id"])["meta"])
+
+
+class ArchivedRecallTests(Base):
+    TEXT = "Rejected approach: websockets for sync. Too complex to operate."
+
+    def archived_dead_end(self):
+        mid = self.cx.insert("semantic", self.TEXT, gist=self.TEXT, keywords="websockets sync",
+                             meta={"dead_end": True},
+                             vector=__import__("alethea.vectorize", fromlist=["x"]).embed(self.TEXT),
+                             embedder_id=__import__("alethea.vectorize", fromlist=["x"]).EMBEDDER_ID)
+        self.cx.set_status(mid, "archived")
+        return mid
+
+    def test_default_recall_hides_archived_and_opt_in_finds_it_labelled(self):
+        mid = self.archived_dead_end()
+        cue = "should we use websockets for the sync feature"
+        self.assertEqual([m["id"] for m in recall.recall(self.cx, cue)], [])
+        got = recall.recall(self.cx, cue, archived=True)
+        self.assertEqual([m["id"] for m in got], [mid])
+        self.assertEqual(got[0]["status"], "archived")
+
+    def test_opt_in_never_reinforces_or_reactivates(self):
+        mid = self.archived_dead_end()
+        before = self.cx.get(mid)
+        recall.recall(self.cx, "websockets sync", archived=True)  # reinforce defaults to True
+        after = self.cx.get(mid)
+        self.assertEqual(after["status"], "archived")
+        self.assertEqual((after["strength"], after["access_count"], after["last_access"]),
+                         (before["strength"], before["access_count"], before["last_access"]))
+        recall.recall(self.cx, "websockets sync")  # a normal recall does not restore it either
+        self.assertEqual(self.cx.get(mid)["status"], "archived")
+
+    def test_active_hits_are_still_reinforced_when_archived_is_on(self):
+        act = self.cx.insert("semantic", "We use websockets for the notification channel")
+        self.archived_dead_end()
+        recall.recall(self.cx, "websockets", archived=True)
+        self.assertEqual(self.cx.get(act)["access_count"], 2)
+
+    def test_floors_unchanged_unrelated_cue_returns_nothing_and_suppressed_stays_hidden(self):
+        self.archived_dead_end()
+        self.assertEqual(recall.recall(self.cx, "who won the football world cup in 2018", archived=True), [])
+        s = self.cx.insert("semantic", "Rejected approach: graphql gateway for billing")
+        self.cx.set_status(s, "suppressed")
+        self.assertEqual(recall.recall(self.cx, "graphql gateway billing", archived=True), [])
+
+    def test_briefing_still_hides_archived(self):
+        self.archived_dead_end()
+        self.assertEqual(recall.briefing(self.cx)["text"], "")
+
+
 class RetentionTests(Base):
     def test_rate_is_slower_for_dead_ends_only(self):
         d = {"kind": "semantic", "meta": {"dead_end": True}}
@@ -201,6 +289,23 @@ class DaemonIntegrationTests(unittest.TestCase):
         self.assertEqual(len(tried), recall.BRIEF_TRIED)
         after = {m["id"]: m["access_count"] for m in self.d.call("dump", {"limit": 500})["memories"]}
         self.assertEqual(before, after)  # the briefing reinforces nothing
+
+    def test_verbs_dead_end_flag_and_archived_recall(self):
+        r = self.d.call("remember", {"content": "Polling the queue every second melted the database.",
+                                     "dead_end": True})
+        self.assertTrue(r["ok"] and r["dead_end"], r)
+        bad = self.d.call("remember", {"content": "x marks the spot for episodic", "kind": "episodic",
+                                       "dead_end": True})
+        self.assertEqual(bad, {"ok": False, "error": "dead_end needs kind semantic or procedural"})
+        self.assertFalse(self.d.call("remember", {"content": "y marks it", "dead_end": "yes"})["ok"])
+        cx = self.d.alethea.cortex
+        with self.d.alethea.lock:
+            cx.set_status(r["id"], "archived")
+        cue = {"cue": "polling the queue melted the database"}
+        self.assertEqual(self.d.call("recall", cue)["results"], [])
+        got = self.d.call("recall", dict(cue, archived=True))["results"]
+        self.assertEqual([(m["id"], m["status"]) for m in got], [(r["id"], "archived")])
+        self.assertFalse(self.d.call("recall", dict(cue, archived="yes"))["ok"])
 
 
 if __name__ == "__main__":

@@ -137,7 +137,7 @@ All thresholds and timings are specified in [technical-details: sleep cycle](tec
 The design is coherent but young. Things a careful reader should weigh before relying on it:
 
 - It has no notion of a fact being replaced: a changed decision is stored next to the old one, not marked as superseded.
-- It does not store "where to find things" pointers, and it keeps a dead end automatically only when the wording carries a rejection keyword; other wording needs a deliberate `remember`.
+- It does not store "where to find things" pointers, and it keeps a dead end automatically only when the wording carries a rejection keyword; other wording needs `mnemo remember --dead-end`. Archived memories are hidden from normal recall, but `recall` with `archived` reads them without reviving them.
 - Only Claude Code has automatic capture, and work done outside a hooked session leaves nothing unless saved by hand. Other hosts are MCP-only; none of this has run against a live host.
 - Default recall is lexical plus a hashed n-gram vector, not a learned model; the recall figures come from a synthetic corpus; token savings against reading documents are unmeasured; every review so far was by AI agents.
 
