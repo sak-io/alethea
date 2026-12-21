@@ -7,6 +7,7 @@ import heapq
 import math
 import re
 
+from alethea import cortex as cortex_mod
 from alethea import vectorize
 from alethea.redact import redact
 
@@ -335,7 +336,6 @@ def briefing(cortex, repo_root=None, cwd=None, max_bytes=BRIEF_MAX_BYTES):
     over memories flagged meta.dead_end, which are not counted among the facts), recent episodic (<=3, same
     repo/cwd or unscoped). Active only. Returns {"text", "items"}; text <= max_bytes UTF-8.
     """
-    from alethea import cortex as cortex_mod
     from alethea import encode  # deferred (ADR 0002 keeps recall free of an encode import cycle)
     now = cortex.clock()
 

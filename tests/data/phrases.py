@@ -73,6 +73,8 @@ DEAD_ENDS = [
     "Abandoned the cron approach for the nightly export.",
     "The retry approach never worked against the throttled endpoint.",
     "We tried Redis for locks but it kept dropping sessions.",
+    "Tried Celery but it kept losing tasks",
+    "Tried caching at the CDN, and it failed because of cookie variance",
 ]
 
 # Mentions "tried", "failed", "rejected" and the like without rejecting an approach: must not
@@ -99,4 +101,8 @@ NOT_DEAD_ENDS = [
     "We did not reject Redis.",
     "Have we ruled out Redis?",
     "Maybe we should abandon the approach if the fix didn't work.",
+    "He tried to call but it failed.",
+    "we tried this and it failed",
+    "// we tried this and it failed",
+    'He said "this approach did not work" in the quote from the article.',
 ]

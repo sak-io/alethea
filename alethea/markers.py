@@ -27,7 +27,11 @@ _DEAD_END_CORE = re.compile(
     r"gave\s+up\s+on\s+" + _DET + _OBJ + r"\b|"
     r"decided\s+against\s+(?:using|adopting|building|introducing|switching|migrating|moving|writing|"
     r"vendoring|forking|pinning|going\s+with)\b|"
-    r"tried\b[^.!?\n]{0,80}?\b(?:but|and)\s+(?:it\s+|that\s+|we\s+|they\s+)?" + _FAILED + r"\b)", _I)
+    r"(?P<tf>tried\b[^.!?\n]{0,80}?\b(?:but|and)\s+(?:it\s+|that\s+|we\s+|they\s+)?" + _FAILED + r"\b))", _I)
+# The "tried X but it failed" branch needs X to be something technical: a capitalised or
+# identifier-like name (Celery, CDN, redis_client, v2.1) or an approach-like noun.
+_TRIED_OBJ = re.compile(r"(?-i:\b[A-Z][\w.-]*|\b\w*[_.]\w+\b|\b\w*\d\w*\b)|\b" + _OBJ + r"\b", _I)
+_BUT = re.compile(r"\b(?:but|and)\b", _I)
 _HEDGE = re.compile(
     r"\b(?:not|never|yet|if|whether|should|might|maybe|could|would|please|don'?t|haven'?t|hasn'?t|"
     r"didn'?t|won'?t|can'?t|cannot|unless|until)\b|n't\b", _I)
@@ -37,12 +41,20 @@ _SENT_END = re.compile(r"[.!?\n]")
 class _DeadEnd:
     """regex-like object (`search`) wrapping _DEAD_END_CORE with guards: a hedge or negation word
     earlier in the same sentence (within 60 chars) or a question (sentence ends with '?') cancels
-    the match, so "We have not ruled out Redis yet." and "Have we ruled out Redis?" do not count."""
+    the match, and so does a match inside double quotes. "We have not ruled out Redis yet." and
+    "Have we ruled out Redis?" do not count."""
 
     pattern = _DEAD_END_CORE.pattern
 
     def search(self, text):
         for m in _DEAD_END_CORE.finditer(text or ""):
+            if m.group("tf") is not None:
+                win = m.group(0)[5:]
+                cut_at = _BUT.search(win)
+                if not _TRIED_OBJ.search(win[:cut_at.start()] if cut_at else win):
+                    continue
+            if text.count('"', 0, m.start()) % 2:
+                continue  # inside a quotation
             before = text[max(0, m.start() - 60):m.start()]
             cut = max(before.rfind(c) for c in ".!?\n")
             before = before[cut + 1:] if cut >= 0 else before
