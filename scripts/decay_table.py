@@ -28,6 +28,13 @@ def render():
             return "/".join(str(days_to_archive(k, tbl[k], s) or "never") for s in (0.5, 0.2, 0.8))
         rows.append("| %s | %s | %s | %s | %s |" % (k, c.DECAY[k], cell(c.UNIFORM_RATE),
                                                    cell(c.DOWNSCALE_RATE), c.DOWNSCALE_RATE[k]))
+    rows += ["", "Dead ends (`meta.dead_end`, ADR 0015) shrink at `DEAD_END_RATE_FACTOR` = %s of their "
+             "kind's rate (**proposed**, owner to confirm):" % c.DEAD_END_RATE_FACTOR, "",
+             "| kind | per-kind rate/day | days to archive (s=.5/.2/.8) |", "|---|---|---|"]
+    for k in ("semantic", "procedural"):
+        rate = c.DOWNSCALE_RATE[k] * c.DEAD_END_RATE_FACTOR
+        rows.append("| %s dead end | %s | %s |" % (k, rate, "/".join(
+            str(days_to_archive(k, rate, s) or "never") for s in (0.5, 0.2, 0.8))))
     rows += ["", "Shipped default: per-kind (`DOWNSCALE_RATE`, ADR 0003 item 4, owner approved)."]
     return "\n".join(rows) + "\n"
 

@@ -6,6 +6,18 @@ import re
 
 _I = re.IGNORECASE
 
+# Negative knowledge: a rejected approach or dead end (issue #8, ADR 0015). Each alternative
+# names an outcome, not just a word: bare "tried", "failed" or "rejected" do not match.
+_FAILED = r"(?:didn'?t|did\s+not|failed|fails|lost|broke|kept|couldn'?t|could\s+not|was\s+too|too\s+\w+)"
+DEAD_END = re.compile(
+    r"\b(?:rejected\s+(?:approach(?:es)?|option|idea|design|proposal|alternative|solution)|"
+    r"(?:we|i|they|team)\s+(?:then\s+|have\s+|had\s+)?rejected\b|"
+    r"ruled?\s+out|dead[\s-]?ends?|"
+    r"did(?:n'?t|\s+not)\s+work|never\s+worked|"
+    r"abandon(?:ed|ing)?\s+(?:the|this|that|our|an?)\b|"
+    r"(?:gave|give|giving)\s+up\s+on|decided\s+against|"
+    r"tried\b[^.!?\n]{0,80}?\b(?:but|and)\s+(?:it\s+|that\s+|we\s+|they\s+)?" + _FAILED + r")", _I)
+
 # (name, weight, pattern) amygdala marker table.
 AMYGDALA = [
     ("absolute", 0.40, re.compile(r"\b(never|always|must|must\s+not|mustn'?t)\b", _I)),
@@ -23,6 +35,8 @@ AMYGDALA = [
     ("causal", 0.20, re.compile(r"\b(because|since\s+the|due\s+to|caused|causes|therefore|as\s+a\s+result|leads?\s+to|root\s+cause)\b", _I)),
     ("deprecation", 0.15, re.compile(r"\b(deprecat\w*|migrat\w*|legacy|end[\s-]of[\s-]life|sunset)\b", _I)),
     ("emphasis", 0.15, re.compile(r"(\b[A-Z]{3,}\b(\s+\b[A-Z]{2,}\b)+|!{2,}|\bIMPORTANT\b)")),
+    # Appended last: DECISION and CAUSAL below index into this table.
+    ("dead_end", 0.50, DEAD_END),
 ]
 
 SHORT_WORDS = 4

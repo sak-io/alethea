@@ -308,6 +308,7 @@ def recall(cortex, cue, k=K, pool=POOL, reinforce=True, embedder_id=None,
 
 
 BRIEF_IDENTITY, BRIEF_FACTS, BRIEF_EPISODES = 5, 8, 3
+BRIEF_TRIED = 3  # dead ends ("already tried"), ADR 0015
 BRIEF_MAX_BYTES = 4096
 BRIEF_LINE_CHARS = 300
 REPO_BOOST = 0.5
@@ -330,9 +331,11 @@ def briefing(cortex, repo_root=None, cwd=None, max_bytes=BRIEF_MAX_BYTES):
     """Session-start briefing (R17). Does NOT reinforce anything (G6).
 
     Order: identity (<=5), top-activation semantic+procedural (<=8; repo-scoped get
-    REPO_BOOST, unscoped and other-repo stay eligible), recent episodic (<=3, same
+    REPO_BOOST, unscoped and other-repo stay eligible), then "tried" (<=3, the same ranking
+    over memories flagged meta.dead_end, which are not counted among the facts), recent episodic (<=3, same
     repo/cwd or unscoped). Active only. Returns {"text", "items"}; text <= max_bytes UTF-8.
     """
+    from alethea import cortex as cortex_mod
     from alethea import encode  # deferred (ADR 0002 keeps recall free of an encode import cycle)
     now = cortex.clock()
 
@@ -351,7 +354,8 @@ def briefing(cortex, repo_root=None, cwd=None, max_bytes=BRIEF_MAX_BYTES):
             a += REPO_BOOST
         facts.append((-a, m["id"], m))
     facts.sort(key=lambda t: t[:2])
-    items += [("fact", t[2]) for t in facts[:BRIEF_FACTS]]
+    items += [("fact", t[2]) for t in facts if not cortex_mod.is_dead_end(t[2])][:BRIEF_FACTS]
+    items += [("tried", t[2]) for t in facts if cortex_mod.is_dead_end(t[2])][:BRIEF_TRIED]
     eps = []
     for m in active(("episodic",)):
         sc = _scope(m, repo_root, cwd)

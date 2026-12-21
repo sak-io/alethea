@@ -82,14 +82,14 @@ $ mnemo recall "which database for billing"
 
 ### Saving a rejected approach or dead end
 
-Automatic capture does not reliably keep these: salience is keyword-based, and a turn such as `Rejected approach: websockets for sync. Too complex.` scores 0, so it stays in the journal until it is purged. Save it on purpose, and set the kind and salience yourself, because without `--kind` this text is classified as the fastest-fading kind (episodic) with the default salience floor:
+Automatic capture keeps a rejection when it contains words such as "rejected approach", "ruled out", "dead end", "did not work", "decided against" or "gave up on": it is stored as a semantic memory, fades more slowly than ordinary facts, is never deleted and is listed under `[tried]` in the Claude Code briefing. A rejection worded without such words, or a plain prohibition such as `Never use SQLite for the job queue`, stays in the journal until it is purged. Save those on purpose, and set the kind and salience yourself, because without `--kind` such text is classified as the fastest-fading kind (episodic) with the default salience floor:
 
 ```sh
 mnemo remember --kind semantic --salience 0.8 \
   "Rejected approach: polling the queue every second. It melted the database."
 ```
 
-`--kind` is one of `episodic`, `semantic`, `procedural`, `identity`; `--salience` is a number from 0 to 1 (out of range exits 2). Pass `-` as the text to read stdin. The memory then comes back from `recall` and appears in the Claude Code briefing like any other fact. There is no way to mark a memory as superseded: if a fact changes, `remember` the new one and `mnemo forget <id>` the old one.
+`--kind` is one of `episodic`, `semantic`, `procedural`, `identity`; `--salience` is a number from 0 to 1 (out of range exits 2). Pass `-` as the text to read stdin. The memory then comes back from `recall` and appears in the Claude Code briefing like any other fact (it is not flagged as a dead end, so it fades at the ordinary semantic rate). There is no way to mark a memory as superseded: if a fact changes, `remember` the new one and `mnemo forget <id>` the old one.
 
 ### Recall, forget, dump
 

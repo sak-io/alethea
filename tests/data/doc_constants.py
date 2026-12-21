@@ -48,6 +48,7 @@ CONSTANTS = [
     "cortex.EDGE_STEP",
     "cortex.DOWNSCALE_FACTOR",
     ("cortex.DOWNSCALE_RATE", "{kv}"),
+    "cortex.DEAD_END_RATE_FACTOR",
     # 2 / 3 system design and data model
     "config.DOWNSCALE_INTERVAL_S",
     "config.MAX_REQUEST_BYTES",
@@ -112,6 +113,7 @@ CONSTANTS = [
     "recall.BRIEF_IDENTITY",
     "recall.BRIEF_FACTS",
     "recall.BRIEF_EPISODES",
+    "recall.BRIEF_TRIED",
     "recall.BRIEF_MAX_BYTES",
     "recall.BRIEF_LINE_CHARS",
     "recall.REPO_BOOST",

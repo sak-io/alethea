@@ -141,7 +141,7 @@ Known gaps in what it does today:
 
 - **No supersession.** If a decision changes, the new fact is stored next to the old one; the old one is not marked as replaced.
 - **No pointer memories** ("where to find things").
-- **Dead ends are not reliably remembered.** Automatic capture scores text by keywords, so "Rejected approach: websockets for sync. Too complex." scores zero and stays only in the journal until it is purged. Saving it deliberately with `mnemo remember` works.
+- **Dead ends depend on wording.** Automatic capture recognises rejections by keywords ("rejected approach", "ruled out", "dead end", "did not work", "decided against", "gave up on", and similar). A recognised dead end is kept as a semantic memory, fades four times more slowly, is never deleted and appears in an "already tried" section of the session briefing. A rejection worded without those keywords, or a plain prohibition such as "never use SQLite for the queue", stays only in the journal until it is purged; saving it with `mnemo remember` works. The slower fade is a proposed setting awaiting the owner's confirmation.
 - **Work outside a hooked session is not captured.** Only `mnemo remember` by hand records it.
 - **Cross-tool memory is a design.** Only Claude Code has automatic capture; Cursor gets MCP registration only; Codex, Gemini CLI and Grok are MCP-only; none has been verified live.
 - **Token savings are unmeasured**, and the recall numbers above come from a synthetic corpus.

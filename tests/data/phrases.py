@@ -18,6 +18,7 @@ AMYGDALA_HITS = [
     ("causal", "tests flaked because the clock drifted"),
     ("deprecation", "the v1 endpoint is deprecated now"),
     ("emphasis", "do NOT TOUCH the production config"),
+    ("dead_end", "Rejected approach: websockets for sync. Too complex."),
 ]
 
 # Plain chatter: amygdala must be 0.
@@ -58,4 +59,30 @@ DURABLE_NO_AFFECT = [
     "I'm the tech lead for the billing service",
     "the p99 latency is 250 ms for search",
     "naming convention for branches is feat slash slug",
+]
+
+# Negative knowledge (issue #8, ADR 0015): must be promoted by observe() and stored.
+DEAD_ENDS = [
+    "Rejected approach: websockets for sync. Too complex.",
+    "Tried approach A, did not work.",
+    "Dead end: the polling approach hit rate limits.",
+    "Ruled out GraphQL for this service since the schema churns weekly.",
+    "We tried Redis for the session cache but it lost data on restart, so we rejected it.",
+    "We decided against using Redis because it kept losing sessions.",
+    "Gave up on the vendored fork; the patches never applied cleanly.",
+    "Abandoned the cron approach for the nightly export.",
+    "The retry loop never worked against the throttled endpoint.",
+]
+
+# Mentions "tried", "failed", "rejected" and the like without rejecting an approach: must not
+# match the dead-end marker (and must not be promoted by it).
+NOT_DEAD_ENDS = [
+    "I tried to open the file and it was fine",
+    "I tried the new cafe but it was closed today",
+    "the unit test failed to start so I reran it",
+    "the build failed on my laptop, will check later",
+    "the pull request was rejected by the merge queue",
+    "we tried calling him but nobody picked up",
+    "tried again after lunch",
+    "she was abandoned at the station in the film",
 ]

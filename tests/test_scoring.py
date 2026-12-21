@@ -27,6 +27,7 @@ class AmygdalaTests(unittest.TestCase):
         self.assertEqual(w["causal"], 0.20)
         self.assertEqual(w["deprecation"], 0.15)
         self.assertEqual(w["emphasis"], 0.15)
+        self.assertEqual(w["dead_end"], 0.50)
 
     def test_neutral_is_zero(self):
         for t in phrases.NEUTRAL + ["", "   ", None]:
@@ -72,6 +73,32 @@ class DurabilityTests(unittest.TestCase):
         m = markers.QUANTITY.search("took 3 seconds")
         self.assertEqual(m.group(0), "3 seconds")
         self.assertEqual(markers.QUANTITY.search("took 250 ms").group(0), "250 ms")
+
+
+class DeadEndMarkerTests(unittest.TestCase):
+    def test_dead_end_phrases_clear_promotion_and_gate(self):
+        for t in phrases.DEAD_ENDS:
+            with self.subTest(t=t):
+                self.assertGreaterEqual(encode.durability(t), encode.OBSERVE_DURABILITY)
+                self.assertGreaterEqual(encode.amygdala(t), encode.ENCODE_THRESHOLD)
+                self.assertEqual(encode.classify(t), "semantic")
+                self.assertTrue(encode.would_promote(t))
+
+    def test_false_positives_do_not_match_or_newly_promote(self):
+        from alethea import markers
+        for t in phrases.NOT_DEAD_ENDS:
+            with self.subTest(t=t):
+                self.assertIsNone(markers.DEAD_END.search(t))
+                self.assertLess(encode.durability(t), encode.OBSERVE_DURABILITY)
+                self.assertFalse(encode.would_promote(t))
+
+    def test_dead_end_regex_is_linear_on_adversarial_input(self):
+        import time
+        from alethea import markers
+        for text in ("tried " * 2000, "tried " + "x " * 4000 + "but", "ruled " * 3000):
+            t0 = time.perf_counter()
+            markers.DEAD_END.search(text[:markers.MAX_CHARS])
+            self.assertLess(time.perf_counter() - t0, 1.0)
 
 
 class ClassifyTests(unittest.TestCase):

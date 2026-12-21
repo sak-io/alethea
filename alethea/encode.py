@@ -215,7 +215,8 @@ def durability(text):
     if not text or not text.strip():
         return 0.0
     text = text[:markers.MAX_CHARS]
-    signals = [markers.IDENTITY, markers.DECISION, markers.QUANTITY, markers.CAUSAL, markers.RULE]
+    signals = [markers.IDENTITY, markers.DECISION, markers.QUANTITY, markers.CAUSAL, markers.RULE,
+               markers.DEAD_END]
     n = sum(1 for rx in signals if rx.search(text))
     content = 0.0
     if n:
@@ -230,7 +231,7 @@ def classify(text):
         return "identity"
     if markers.CLASS_PROCEDURAL.search(t):
         return "procedural"
-    if markers.CLASS_SEMANTIC.search(t):
+    if markers.CLASS_SEMANTIC.search(t) or markers.DEAD_END.search(t):
         return "semantic"
     return "episodic"
 
@@ -423,6 +424,8 @@ def encode(cortex, content, kind=None, salience=None, force=False, deliberate=Fa
         return {"status": "rejected", "reason": "low_salience", "salience": effective}
     session_id, cwd, repo_root = _r(session_id), _r(cwd), _r(repo_root)
     meta = _redact_meta(meta or {})
+    if is_dead_end(content, kind):
+        meta["dead_end"] = True  # slower downscale, never pruned, own briefing section (ADR 0015)
     if deliberate:
         meta["deliberate"] = True  # confidence floor for export-rules (R25)
     window = dedup_fts_window()
@@ -438,6 +441,13 @@ def encode(cortex, content, kind=None, salience=None, force=False, deliberate=Fa
     if capped:
         res["dedup_window_capped"] = window
     return res
+
+
+def is_dead_end(content, kind):
+    """True for a stored rejected approach / dead end: negative-knowledge wording in a
+    semantic or procedural memory. Episode summaries (episodic) and identity never qualify."""
+    return kind in ("semantic", "procedural") and bool(
+        markers.DEAD_END.search((content or "")[:markers.MAX_CHARS]))
 
 
 def withheld(mem):
