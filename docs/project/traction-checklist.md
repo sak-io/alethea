@@ -47,7 +47,7 @@ These are product gaps, not unrun checks. Do not announce claims that depend on 
 |---|---|---|
 | 18 | **No supersession** | A changed fact is stored next to the old one; nothing marks the old one as replaced. |
 | 19 | **No pointer memories** | There is no "where to find things" memory type. |
-| 20 | **Dead ends are not reliably remembered** | Salience is keyword-based: "Rejected approach: websockets for sync. Too complex." scores 0 and stays only in the journal until it is purged (30 to 90 days). A deliberate `mnemo remember --kind semantic` keeps it. |
+| 20 | **Dead ends depend on wording** | Rejections with a recognised keyword ("rejected approach", "ruled out", "dead end", "did not work", "decided against", ...) are stored, flagged, kept longer (decay factor 0.25, owner-confirmed), never deleted and listed as "already tried" in the briefing; archived ones are found with `mnemo recall --archived`. Other wording, and plain prohibitions, stay journal-only until purged (30 to 90 days); `mnemo remember --dead-end` (or the MCP `dead_end` argument) keeps them. |
 | 21 | **Work outside a hooked session is not captured** | Terminal, editor and other-tool work leaves no trace unless saved by hand with `mnemo remember`. |
 | 22 | **Cross-tool memory is a design** | Only Claude Code has automatic capture. Cursor gets MCP registration only; Codex, Gemini CLI and Grok are MCP-only. None has been run live (items 5 to 7). |
 | 23 | **Token savings are unmeasured** | There is no measurement of tokens or time saved against re-reading `CLAUDE.md`, `README.md` or `architecture.md` each session. The business case lists it as assumption A1. |

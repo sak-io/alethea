@@ -226,16 +226,16 @@ One request per line: a UTF-8 JSON object `{"verb": "<name>", "token": "<tcp onl
 << {"ok":true,"pong":true}
 
 >> {"verb": "remember", "content": "We decided against using Redis because it kept losing sessions.", "cwd": "/tmp"}
-<< {"status":"created","id":"3da7c0005765449c89392366fd82492d","kind":"semantic","salience":0.55,"ok":true}
+<< {"status":"created","id":"7f0311123f0e4494a2aa6504632d70af","kind":"semantic","salience":0.95,"ok":true}
 
 >> {"verb": "recall", "cue": "why not redis", "k": 3, "cwd": "/tmp"}
-<< {"ok":true,"results":[{"id":"3da7c0005765449c89392366fd82492d","kind":"semantic","content":"We decided against using Redis because it kept losing sessions.","gist":"We decided against using Redis because it kept losing sessions.","keywords":"decided against using redis because kept losing sessions","salience":0.55,"strength":1.0,"access_count":1,"created_at":1797779026.5972276,"last_access":1797779026.5972276,"status":"active","session_id":null,"cwd":"/tmp","repo_root":null,"embedder_id":"hashed-ngram-v2:512","meta":{"deliberate":true},"score":0.7403406925299296,"via":"hit"}]}
+<< {"ok":true,"results":[{"id":"7f0311123f0e4494a2aa6504632d70af","kind":"semantic","content":"We decided against using Redis because it kept losing sessions.","gist":"We decided against using Redis because it kept losing sessions.","keywords":"decided against using redis because kept losing sessions","salience":0.95,"strength":1.0,"access_count":1,"created_at":1797888691.5258658,"last_access":1797888691.5258658,"status":"active","session_id":null,"cwd":"/tmp","repo_root":null,"embedder_id":"hashed-ngram-v2:512","meta":{"dead_end":true,"deliberate":true},"score":0.7579530389989295,"via":"hit"}]}
 
 >> {"verb": "observe", "content": "ok thanks", "role": "user", "session_id": "s1"}
 << {"ok":true,"journal_id":1,"promoted":null}
 
 >> {"verb": "briefing", "cwd": "/tmp"}
-<< {"ok":true,"text":"[fact] We decided against using Redis because it kept losing sessions.\n","count":1}
+<< {"ok":true,"text":"[tried] We decided against using Redis because it kept losing sessions.\n","count":1}
 
 >> {"verb": "sleep", "deep": false}
 << {"ok":true,"deep":false,"consolidate_only":false,"stopped":false,"stages":{"consolidate":{"episodes":1,"skipped":1,"summaries":0,"facts":0,"errors":0,"poisoned":0,"stopped":false,"ms":0.161},"purge":{"consolidated":0,"unconsolidated":0,"ms":0.072}},"errors":{},"ms":0.281}
@@ -298,10 +298,10 @@ All fifteen verbs of `Alethea.verbs` (`daemon.py`). Parameters marked `scope` ar
 | Verb | Parameters | Success reply | Activity | Notes |
 |---|---|---|---|---|
 | `ping` | none | `{ok, pong}` | no | liveness |
-| `remember` | `content` (req), `kind`, `salience` 0..1, `meta` (object), scope | `{ok, status: created\|reinforced\|rejected, ...}` | yes | deliberate write (section 5); vector computed before the lock |
+| `remember` | `content` (req), `kind`, `salience` 0..1, `meta` (object), `dead_end` (boolean), scope | `{ok, status: created\|reinforced\|rejected, ...}` (plus `dead_end` when it was asked for) | yes | deliberate write (section 5); vector computed before the lock |
 | `reflect` | `content` (req), `cited_ids`, scope | same as `remember` | yes | deliberate, kind defaults to `semantic`; a `created` result is linked to each cited existing memory by an `abstracts` edge |
 | `observe` | `content` (req), `role`, scope | `{ok, journal_id, promoted}` | yes | journal always; promote when durable; opens the `sessions` row when `session_id` is given |
-| `recall` | `cue` or `query`, `k`, `scope` (`all`\|`repo`), `reinforce`, `cwd`, `repo_root` | `{ok, results: [memory + score + via]}` | yes | section 6; cue embedded before the lock |
+| `recall` | `cue` or `query`, `k`, `scope` (`all`\|`repo`), `reinforce`, `archived` (boolean), `cwd`, `repo_root` | `{ok, results: [memory + score + via]}` | yes | section 6; cue embedded before the lock |
 | `briefing` | scope | `{ok, text, count}` | yes | section 6; reinforces nothing |
 | `forget` | `id` | `{ok, forgotten: true}` or `not found` | yes | status `suppressed`, `meta.suppressed_at` stamped; not a delete |
 | `sleep` | `deep`, `consolidate_only`, `budget_s` | `{ok, deep, consolidate_only, stopped, stages, errors, ms}` or `{ok, skipped: "already running"}` | yes | section 7; single flight |
@@ -388,7 +388,7 @@ Notes:
 - **Vectors.** `vector` is a raw `array('f')` blob (float32, native byte order, 4 bytes per dimension: 2048 bytes at 512 dimensions) written by `vectorize.to_bytes`. `embedder_id` names the embedder that produced it. Vectors with different ids are never compared (section 10). Decoding is cached by the blob's bytes (`DECODE_CACHE_ENTRIES` 1024 and `DECODE_CACHE_FLOATS` 1048576, whichever is hit first), because dedup rescans the same recent vectors on every write.
 - **Schema versioning.** `SCHEMA_VERSION` = 1 (`config.py`), stored in `alethea_meta` key `schema_version` on first open. `Cortex` refuses (`SchemaVersionError`, daemon start fails with exit 1) a database whose stored version is higher than the code's. There are no migrations yet: all tables use `CREATE IF NOT EXISTS`.
 - **Edge upsert rule.** `link(src, dst, kind)` inserts weight `EDGE_STEP` = 0.15; on a conflict of `(src, dst, kind)` the weight becomes `MIN(1.0, weight + 0.15)` (Hebbian strengthening, capped at 1.0). Edge kinds in use: `abstracts` (fact or reflection to what it generalises), `recombined` (sleep cycle), and the default `assoc` (library use). Edges are directed and the spreading step follows only outgoing edges.
-- **`memory.meta`** (JSON text) keys written by the code: `deliberate` (true for `remember` and `reflect`), `dedup_window_capped` (the window in force when a memory was created while the dedup window was capped), `suppressed_at` (set by `forget`), `archived_at` (set by downscale), `episode` (`turns`, `start`, `end`, `first_journal_id`, `last_journal_id` on summaries), `source` (`llm-host` or `llm-api`) and `distilled_from` (episode id) on model-written memories. Caller-supplied `meta` (the `remember` verb accepts an object) is merged in, with string values redacted.
+- **`memory.meta`** (JSON text) keys written by the code: `deliberate` (true for `remember` and `reflect`), `dedup_window_capped` (the window in force when a memory was created while the dedup window was capped), `suppressed_at` (set by `forget`), `archived_at` (set by downscale), `dead_end` (true on a rejected approach, set by `encode`, or by a caller through the `remember` verb's `meta`), `episode` (`turns`, `start`, `end`, `first_journal_id`, `last_journal_id` on summaries), `source` (`llm-host` or `llm-api`) and `distilled_from` (episode id) on model-written memories. Caller-supplied `meta` (the `remember` verb accepts an object) is merged in, with string values redacted.
 - **`alethea_meta` keys.** `schema_version`; `last_downscale` and `last_sleep` (float seconds as text); `reembed` (JSON run state); `consol_attempts:<id>`, `consol_progress:<id>`, `consol_poison:<id>` (episode checkpoints, keyed by the episode's first journal id); `llm_pending:<id>`, `llm_done:<id>` (distillation queue and results); `llm_api_day` (`YYYYMMDD:count`). Episode keys are removed with their journal rows.
 - **`sessions`** rows are created by the first `observe` that carries a `session_id` (`INSERT OR IGNORE`) and stamped `ended_at` by `session_end`. They exist so the purge never deletes the journal rows of a live session (section 7).
 
@@ -464,14 +464,15 @@ Synaptic-homeostasis style forgetting: shrink strength with elapsed time, then a
 | `MAX_PERIOD_DAYS` | 14.0 | `consolidate.py` |
 | `BATCH` | 200 | `consolidate.py` |
 | `MIN_STRENGTH` | 0.001 | `cortex.py` |
+| `DEAD_END_RATE_FACTOR` | 0.25 (owner-confirmed 2026-12-21; ADR 0015) | `cortex.py` |
 
 Rules, in code order:
 
 1. `elapsed` = seconds since the stored `last_downscale`. A missing, non-numeric, NaN, negative or future marker is treated as **0 elapsed** and the marker is reset to now. If a valid marker is younger than 6 hours the call is a no-op (`ran: false`).
 2. **Write before apply.** `last_downscale` is written (under the lock) before any strength is changed, so a crash mid-run loses that run's decay instead of applying it twice after the restart. Decay is gentle and repeatable; double-shrinking is the worse failure.
 3. `days = min(elapsed / 86400, 14)`. A daemon that was down for a month applies at most 14 days of decay in one pass (the age term of activation still advances in real time).
-4. For every non-identity `active` memory, in batches of 200 ids (lock taken per batch): `strength = max(0.001, strength * 0.93 ^ (days * rate_kind))`. Per day that is a factor of 0.93 (episodic), 0.9714 (semantic), 0.9856 (procedural).
-5. After the shrink, if `activation(memory, now) < -3.2` the row becomes `archived` and `meta.archived_at = now`. Archived rows are excluded from recall, briefing and export; there is no verb that restores them.
+4. For every non-identity `active` memory, in batches of 200 ids (lock taken per batch): `strength = max(0.001, strength * 0.93 ^ (days * rate_kind))`. Per day that is a factor of 0.93 (episodic), 0.9714 (semantic), 0.9856 (procedural). A memory with `meta.dead_end` set to `true` (a rejected approach, section 5) uses `rate_kind * DEAD_END_RATE_FACTOR` (`cortex.downscale_rate`), so it fades four times more slowly (ADR 0015).
+5. After the shrink, if `activation(memory, now) < -3.2` the row becomes `archived` and `meta.archived_at = now`. Archived rows are excluded from recall, briefing and export unless `recall` is given the explicit `archived` opt-in (section 6); there is no verb that restores them.
 6. Identity memories are never selected.
 7. Then the hard delete (below).
 
@@ -486,6 +487,7 @@ Runs at the end of `downscale`, so only when downscale itself ran (not inside th
 | `archived`, kind `episodic` | `access_count <= 1` (never reinforced after creation) and at least 45 days since `meta.archived_at` | `PRUNE_AFTER_DAYS` = 45.0 |
 | `suppressed` (any kind except identity) | at least 90 days since `meta.suppressed_at` | `SUPPRESSED_PRUNE_DAYS` = 90.0 |
 | `archived` semantic or procedural | never deleted | |
+| `archived` with `meta.dead_end` | never deleted (a defensive guard: flagged rows are semantic or procedural and so were already exempt; it only matters for a caller-flagged episodic row) | |
 | `identity`, any status | never deleted, even after `forget` | |
 
 A row without its timestamp stamp (for example one archived by an older build) is stamped with the current time and kept for this sweep. Deleting a row also deletes its edges (`src` or `dst`) and its FTS entry (trigger). The rule depends on absolute timestamps, so a forward clock jump can make rows eligible at once; only `last_downscale` is clamped.
@@ -501,7 +503,14 @@ Reproduced from `scripts/decay_table.py` (also in [decay-halflives.md](decay-hal
 | procedural | 0.1 | 41/35/47 | 192/160/224 | 0.2 |
 | identity | 0.0 | never/never/never | never/never/never | 0.0 |
 
-The shipped table is the per-kind one. These are **calculated** values: the constants (0.93, the per-kind rates, -3.2) were chosen by arithmetic and owner approval (ADR 0003), not tuned on observed retention. In practice downscale runs in chunks at most every 6 hours, only in deep sleep cycles, so the real day of archiving can lag these figures; a hard delete follows at least 45 days (episodic) or never (semantic, procedural).
+The shipped table is the per-kind one. These are **calculated** values: the constants (0.93, the per-kind rates, -3.2) were chosen by arithmetic and owner approval (ADR 0003), not tuned on observed retention. In practice downscale runs in chunks at most every 6 hours, only in deep sleep cycles, so the real day of archiving can lag these figures; a hard delete follows at least 45 days (episodic) or never (semantic, procedural, dead ends).
+
+Dead ends (`meta.dead_end`, ADR 0015) use a slower rate. The factor `DEAD_END_RATE_FACTOR` = 0.25 was confirmed by the owner on 2026-12-21 (chosen as "about a year instead of three months", not measured); the figures below are calculated in the same way:
+
+| kind | per-kind rate/day | days to archive (s=.5/.2/.8) |
+|---|---|---|
+| semantic dead end | 0.1 | 314/254/375 |
+| procedural dead end | 0.05 | 730/603/858 |
 
 ---
 
@@ -512,7 +521,7 @@ The shipped table is the per-kind one. These are **calculated** values: the cons
 | Door | Verb | Behaviour |
 |---|---|---|
 | Involuntary | `observe` (hooks) | The turn is cleaned (size cap, redaction) and **always journalled**. If `durability(content) >= OBSERVE_DURABILITY` (0.45) it also goes through `encode()` (not deliberate, not forced) and may become a long-term memory at once. Otherwise it waits for the sleep cycle. |
-| Voluntary | `remember`, `reflect` | `encode(deliberate=True)`: skips the trivia filter, floors effective salience at 0.55, stamps `meta.deliberate = true`. `reflect` also defaults the kind to `semantic` and links `abstracts` edges to cited memories. |
+| Voluntary | `remember`, `reflect` | `encode(deliberate=True)`: skips the trivia filter, floors effective salience at 0.55, stamps `meta.deliberate = true`. `reflect` also defaults the kind to `semantic` and links `abstracts` edges to cited memories. `remember` with `dead_end` (or `meta.dead_end`) flags the memory as a rejected approach (ADR 0015): kind omitted or inferred episodic/identity becomes `semantic`, an explicit `episodic`/`identity` is refused (`dead_end needs kind semantic or procedural`), and on a merge the flag is set on the existing memory (an episodic one also becomes semantic, which changes its retention from the episodic rate 1.0 to about 0.1 per day, makes it eligible for `export-rules` and means it is no longer purged like an episode; the reinforced reply carries the resulting `kind`; identity is left alone, reply `dead_end: false`). A daemon older than ADR 0015 ignores the `dead_end` and `archived` parameters silently, so upgrade the client and the daemon together. |
 
 The sleep cycle writes through `encode()` too: the episode summary with `force=True` (no salience threshold, no trivia filter) and each durable fact unforced.
 
@@ -526,7 +535,7 @@ The sleep cycle writes through `encode()` too: the episode summary with `force=T
 6. **Merge**: if the best match reaches `threshold(embedder_id)` (never below 0.88) the existing memory is reinforced (+0.5 strength, +1 access, `last_access` now) and `{"status": "reinforced", "id", "similarity"}` is returned; nothing new is written. (With `reinforce=False`, used by the distiller, the target is left untouched.)
 7. **Salience**: `surprise = clamp(1 - best)`; `affect` = the explicit `salience` argument clamped to `[0, 1]`, else `amygdala(content)`; `effective = affect * (0.45 + 0.55 * surprise)`; an explicit salience floors it at `affect * 0.9`; `kind = kind or classify(content)`; identity floors at `IDENTITY_FLOOR` 0.62; deliberate floors at `DELIBERATE_FLOOR` 0.55; clamp to `[0, 1]`.
 8. **Gate**: `effective < ENCODE_THRESHOLD` (0.34) and neither `force` nor `deliberate`: `rejected`, reason `low_salience`.
-9. **Store**: redact `session_id`, `cwd`, `repo_root` and string values in `meta`; add `meta.deliberate`; if `MAX(rowid) > dedup window` add `meta.dedup_window_capped = <window>`; insert with `gist` (whitespace-collapsed, at most `GIST_CHARS` 200 chars plus `...`), `keywords` (first `MAX_KEYWORDS` 12 distinct tokens of length 3 or more), `salience = effective`, strength 1.0, access count 1, the vector and its `embedder_id`. Returns `{"status": "created", "id", "kind", "salience"}` (plus `dedup_window_capped`).
+9. **Store**: redact `session_id`, `cwd`, `repo_root` and string values in `meta`; add `meta.dead_end` when `is_dead_end(content, kind)` (kind semantic or procedural and `markers.DEAD_END` matches; ADR 0015); add `meta.deliberate`; if `MAX(rowid) > dedup window` add `meta.dedup_window_capped = <window>`; insert with `gist` (whitespace-collapsed, at most `GIST_CHARS` 200 chars plus `...`), `keywords` (first `MAX_KEYWORDS` 12 distinct tokens of length 3 or more), `salience = effective`, strength 1.0, access count 1, the vector and its `embedder_id`. Returns `{"status": "created", "id", "kind", "salience"}` (plus `dedup_window_capped`).
 
 | Constant | Value | File |
 |---|---|---|
@@ -566,12 +575,15 @@ Guarantees: pure (no I/O); linear time (every quantifier is bounded and anchored
 | `causal` | 0.20 | because, "since the", "due to", caused, causes, therefore, "as a result", lead(s) to, "root cause" |
 | `deprecation` | 0.15 | deprecat*, migrat*, legacy, end of life, sunset |
 | `emphasis` | 0.15 | a run of ALL-CAPS words, `!!`, IMPORTANT (case-sensitive) |
+| `dead_end` | 0.50 | negative knowledge (`markers.DEAD_END`, below) |
+
+The `dead_end` marker is a pattern plus guards (`markers._DeadEnd`), biased towards precision because a false positive becomes a never-deleted memory. Measured by one reviewer on the earlier, looser version: 4 of 40 neutral phrases matched (fixed since), and only 15 of 25 realistic dead-end phrasings were recognised; recall is wording-dependent. It matches: "rejected" + approach/option/idea/design/proposal/alternative/solution; "we/I/they rejected" + (up to two words) + approach/option/idea/design/library/tool/framework/solution/...; "ruled out"; "dead end(s)" (not followed by street/road/job/...); "tried ... did not/didn't work"; an approach word (approach, solution, fix-like nouns such as workaround, option, method, ...) followed within 40 characters by "did not/didn't work" or "never worked"; "abandoned/abandoning" + (the/this/our/a) + approach-like object; "gave up on" + approach-like object; "decided against" + using/adopting/building/introducing/switching/migrating/moving/writing/vendoring/forking/pinning/going with; and "tried ... but/and (it/that/we/they) didn't/failed/lost/broke/kept <verb>/couldn't/was too slow|complex|brittle|..." within 80 characters, and this branch also needs a technical object between "tried" and "but/and" (a capitalised or identifier-like name such as Celery, CDN, redis_client, v2, or an approach-like noun), so "we tried this and it failed" does not match. **Guards:** the match is cancelled when an earlier part of the same sentence (up to 60 characters back) contains not, never, yet, if, whether, should, might, maybe, could, would, please, don't, haven't, hasn't, didn't, won't, can't, cannot, unless, until or any `n't`, or when the sentence ends with `?`, or when the match is inside double quotes (odd number of `"` before it). The 60-character look-back also suppresses real dead ends in hedged sentences ("We should note that approach A did not work", "Don't forget: X was ruled out"); code comments are not distinguished from prose. Not matched at all: paraphrases such as "Dropped the ORM approach, too slow", "websockets are out: too complex", "Rejected the proposal to use gRPC", "Don't bother with SQLite"; a deliberate `remember` is the reliable route. Fixtures: `DEAD_ENDS` (must match and be promoted) and `NOT_DEAD_ENDS` (must not match) in `tests/data/phrases.py`; the false-positive list includes "We have not ruled out Redis yet.", "Please don't abandon the project.", "I decided against a coffee.", "She gave up on the marathon.", "We rejected the PR from Bob.", "It never worked on my laptop.", "I tried the migration but it was too late to ship it.", "Have we ruled out Redis?" and "Our deadline ends soon, dead end street.". A phrase that the older `rule` signal already promotes ("rule out the cache") is not affected by this marker.
 
 Length adjustment (`_length_adjust`, applied to the marker sum): fewer than `SHORT_WORDS` = 4 words multiplies by `SHORT_PENALTY` = 0.5; at least `LONG_WORDS` = 20 words adds `LONG_BONUS` = 0.05.
 
-`durability(text)` (will this matter later, with or without affect): `max(amygdala, content)`, where `content` is 0 when none of five affect-free signals matches and otherwise `length_adjust(min(1, 0.45 + 0.1 * (n - 1)))` for `n` matching signals (so 0.45, 0.55, 0.65, 0.75, 0.85 before length adjustment). The signals: identity or ownership ("I am", "I'm", "my role/name/job/title/team", "I own/lead/manage/maintain/work on/at/for", "we own", "owned by", "owner of"); decision language (the `decision` marker); a quantity (a number with a unit: milliseconds, seconds, minutes, hours, `ms`, `s`, `h`, `rps`, `qps`, `mb`, `gb`, `kb`, `%`, `$`, with the longest unit tried first so "seconds" is never read as "s"); causal language (the `causal` marker); a rule or convention (convention, policy, guideline, standard, rule, style guide, naming, "should always/never", "we always/never/require", "required to").
+`durability(text)` (will this matter later, with or without affect): `max(amygdala, content)`, where `content` is 0 when none of six affect-free signals matches and otherwise `length_adjust(min(1, 0.45 + 0.1 * (n - 1)))` for `n` matching signals (so 0.45, 0.55, 0.65, 0.75, 0.85, 0.95 before length adjustment). The signals: identity or ownership ("I am", "I'm", "my role/name/job/title/team", "I own/lead/manage/maintain/work on/at/for", "we own", "owned by", "owner of"); decision language (the `decision` marker); a quantity (a number with a unit: milliseconds, seconds, minutes, hours, `ms`, `s`, `h`, `rps`, `qps`, `mb`, `gb`, `kb`, `%`, `$`, with the longest unit tried first so "seconds" is never read as "s"); causal language (the `causal` marker); a rule or convention (convention, policy, guideline, standard, rule, style guide, naming, "should always/never", "we always/never/require", "required to"); negative knowledge (the `dead_end` marker).
 
-`classify(text)` routes, first match wins, on the first 8192 characters: **identity** ("I am", "I'm", "my role/name/job/title/team", "call me", "I lead/own/manage"); **procedural** (the text starts with an imperative cue such as `to <verb>`, run, use, call, set, add, install, build, deploy, restart, check, open, click, make sure, first, then, always run, step N, or contains "how to", "step(s):", "in order to", workflow, recipe, "then run/use/call", "before (you) run/deploy/commit/push"); **semantic** (because, decided, decision, "we use", uses, "is a/an/the", are, "runs on", configured, requires, caused, "due to", since, therefore, currently, "stored in"); otherwise **episodic**.
+`classify(text)` routes, first match wins, on the first 8192 characters: **identity** ("I am", "I'm", "my role/name/job/title/team", "call me", "I lead/own/manage"); **procedural** (the text starts with an imperative cue such as `to <verb>`, run, use, call, set, add, install, build, deploy, restart, check, open, click, make sure, first, then, always run, step N, or contains "how to", "step(s):", "in order to", workflow, recipe, "then run/use/call", "before (you) run/deploy/commit/push"); **semantic** (negative knowledge per `markers.DEAD_END`, or because, decided, decision, "we use", uses, "is a/an/the", are, "runs on", configured, requires, caused, "due to", since, therefore, currently, "stored in"); otherwise **episodic**.
 
 ### Similarity and dedup safety
 
@@ -599,17 +611,20 @@ Vetoes (`_apply_vetoes`), all textual (they never read vector values), applied u
 
 The FTS channel of the dedup scan only ranks the newest `DEDUP_FTS_WINDOW` = 2000 rowids (`ALETHEA_DEDUP_FTS_WINDOW`, minimum 1), because bm25 is computed for every matching row and costs O(corpus) (section 12). It is exact while the highest rowid is at most 2000. Beyond that, a near-duplicate that is neither among the newest 2000 rowids nor in the 600-row vector window is not seen and a second copy is stored (a false negative, the safe direction). Because the window is by rowid and hard deletes leave gaps, it can cover fewer than 2000 live rows. Diagnosis: `status.dedup` = `{fts_window, newest_rowid, cap_active, stored_while_capped, adr}`; every memory created while capped carries `meta.dedup_window_capped`; a `remember` reply carries `dedup_window_capped`; setting `ALETHEA_DEDUP_FTS_WINDOW` very large tests whether a suspected missed duplicate was caused by the cap (ADR 0008).
 
-### Known behaviour: rejected approaches
+### Rejected approaches (dead ends)
 
-Dead ends ("we tried X, it did not work") are not reliably remembered by the involuntary path, because the salience and durability scorers see only marker words, not meaning. Re-run with `alethea.encode` on an empty store:
+Negative knowledge ("we tried X, it did not work") used to be dropped by the involuntary path because the scorers saw only marker words. Since ADR 0015 the `dead_end` marker (section above) scores it 0.50 and counts it as a durable signal, `classify` routes it to **semantic**, and `encode` flags the stored memory with `meta.dead_end` (retention: section 4; briefing: section 6). Re-run with `alethea.encode` on an empty store:
 
 | Sentence | `amygdala` | `durability` | `classify` | `observe` | plain `encode` / `remember` |
 |---|---|---|---|---|---|
-| "Rejected approach: websockets for sync. Too complex." | 0.00 | 0.00 | episodic | journal only | `rejected` (`low_salience`) / created, episodic, salience 0.55 |
+| "Rejected approach: websockets for sync. Too complex." | 0.50 | 0.50 | semantic | created, semantic, flagged | created, semantic, 0.50 / created, semantic, 0.55 |
+| "Tried approach A, did not work." | 0.50 | 0.50 | semantic | created, semantic, flagged | created, semantic, 0.50 / created, semantic, 0.55 |
+| "Dead end: the polling approach hit rate limits." | 0.50 | 0.50 | semantic | created, semantic, flagged | created, semantic, 0.50 / created, semantic, 0.55 |
+| "Ruled out GraphQL for this service since the schema churns weekly." | 0.70 | 0.70 | semantic | created, semantic, flagged | created, semantic, 0.70 / created, semantic, 0.70 |
+| "We decided against using Redis because it kept losing sessions." | 0.95 | 0.95 | semantic | created, semantic, flagged | created, semantic, 0.95 / created, semantic, 0.95 |
 | "Never use SQLite for the job queue: it locks under concurrent writers." | 0.40 | 0.40 | episodic | journal only (0.40 is below the 0.45 promotion line) | created, episodic, 0.40 / created, episodic, 0.55 |
-| "We decided against using Redis because it kept losing sessions." | 0.45 | 0.55 | semantic | created, semantic, salience 0.45 | created, semantic / created, semantic, 0.55 |
 
-So a dead end worded without marker words scores zero and survives only in the journal (and the episode summary written by the next sleep cycle, until the summary itself fades); one with a single weak marker such as "never" stays below the promotion line; one phrased as a decision with a cause is stored as a semantic memory. A deliberate `remember` always stores it (floor 0.55). In a sleep cycle a gist sentence becomes its own fact only at durability 0.45 or more, so the second sentence appears in the episode summary but not as a separate fact. The practical guidance is to save dead ends deliberately or to word them as decisions with a reason.
+Merge path: a dead-end text that merges (near-duplicate, `reinforced`) into an existing **ordinary** memory does not flag it, so that memory keeps the ordinary retention; merging into a flagged memory keeps the flag. A caller can put `meta.dead_end` on any text through the daemon `remember` verb; such a memory appears under `[tried]` and is rendered inert like every briefing line. Limits that remain: the last row is a prohibition, not a recorded rejection, so it has no marker and is still journal-only (word it as "ruled out" or "decided against", or save it deliberately). The markers are English keywords; a paraphrase without them ("that route was a mistake") scores as before. Memories stored before ADR 0015 are not flagged retroactively. If a rejected approach later becomes viable nothing supersedes the old note (limit 1).
 
 ---
 
@@ -650,7 +665,8 @@ Returns fused, scored, active memories (best first) without reinforcing anything
 5. **Hard scope** (`scope="repo"`): everything outside the repository is dropped, including identity and spread results; with neither `repo_root` nor `cwd` nothing is returned.
 6. Fill up to `k` from the hits (`via = hit`).
 7. **Spreading activation** (`spread`), only if fewer than `k` results: seeds are the top `SPREAD_TOP` = 3 hits; two hops along **outgoing** edges; the score of a reached memory is `seed_score * clamp(edge weight, 0, 1) * SPREAD_DAMP` (0.5) per hop, keeping the best per target; direct hits are excluded; only active memories are returned or propagated through. Results carry `via = spread`.
-8. **Reinforcement** (when `reinforce`): `HIT_BOOST` 0.6 for every identity and hit result, `SPREAD_BOOST` 0.35 for spread results. A cue that returns nothing reinforces nothing.
+8. **Reinforcement** (when `reinforce`): `HIT_BOOST` 0.6 for every identity and hit result, `SPREAD_BOOST` 0.35 for spread results. A cue that returns nothing reinforces nothing. A result whose `status` is `archived` (only possible with `archived`, below) is never reinforced.
+9. **Archived opt-in** (`archived`, default false; ADR 0015): `candidates` also admits `archived` rows (never `suppressed`) in both channels; relevance floors, fusion and ranking are unchanged. Archived hits carry `status: "archived"`, are labelled in the CLI and MCP output, are never reinforced or reactivated, and spreading activation and the briefing still ignore them. The vector channel only scans the most recently touched rows (the `VECTOR_WINDOW_MIN` window), so an old archived memory is found reliably by the lexical channel only.
 
 ### Briefing (`briefing()`)
 
@@ -658,12 +674,14 @@ Used at session start. It reinforces nothing and leaves out model-written memori
 
 1. Up to `BRIEF_IDENTITY` = 5 identity memories by activation.
 2. Up to `BRIEF_FACTS` = 8 active semantic and procedural memories ranked by activation, with `REPO_BOOST` = 0.5 added to the activation of those in the session's repository (others and unscoped stay eligible).
-3. Up to `BRIEF_EPISODES` = 3 episodic memories by `last_access` (a same-repository memory gets 0.5 days added to its timestamp); memories of other repositories are skipped.
-4. Each line is `[identity|fact|episode] <gist or content, whitespace-collapsed, at most 300 chars>`; the text is capped at `BRIEF_MAX_BYTES` = 4096 UTF-8 bytes (the last line is cut on a character boundary). The hook then renders it again (400 chars per item, 8000 in total) under the data header.
+3. Up to `BRIEF_TRIED` = 3 "already tried" memories: active semantic or procedural memories with `meta.dead_end`, ranked like the facts (same activation and `REPO_BOOST`). They are not counted among the `BRIEF_FACTS`, so a dead end never takes a fact's slot, and they come after the facts. The briefing still reinforces nothing.
+4. Up to `BRIEF_EPISODES` = 3 episodic memories by `last_access` (a same-repository memory gets 0.5 days added to its timestamp); memories of other repositories are skipped.
+5. Each line is `[identity|fact|tried|episode] <gist or content, whitespace-collapsed, at most 300 chars>`; the text is capped at `BRIEF_MAX_BYTES` = 4096 UTF-8 bytes (the last line is cut on a character boundary). The hook then renders it again (400 chars per item, 8000 in total) under the data header.
 
 | Constant | Value | File |
 |---|---|---|
 | `BRIEF_IDENTITY`, `BRIEF_FACTS`, `BRIEF_EPISODES` | 5, 8, 3 | `recall.py` |
+| `BRIEF_TRIED` | 3 | `recall.py` |
 | `BRIEF_MAX_BYTES` | 4096 | `recall.py` |
 | `BRIEF_LINE_CHARS` | 300 | `recall.py` |
 | `REPO_BOOST` | 0.5 | `recall.py` |
@@ -860,12 +878,12 @@ See the [verb table](#verb-table) (section 2) and the [API reference](../referen
 
 Hand-rolled stdio JSON-RPC 2.0, one message per line (up to `MAX_LINE_BYTES` = 1 MiB; an oversize line gets `-32600`), no SDK, diagnostics only on stderr. Runs as `python -I -m alethea.mcp_server` or by absolute path (it removes the script directory from `sys.path` in that case). Protocol versions `2025-06-18`, `2025-03-26`, `2024-11-05`; capabilities `tools` only (`listChanged: false`); methods `initialize`, `ping`, `tools/list`, `tools/call`, `shutdown`, notification `exit`; batches are supported. It resolves `repo_root` from its own working directory at start (or from a per-call `cwd`) with `gitctx`, and uses session id `mcp-<pid>`.
 
-Result semantics (the session must never break): daemon down, hung or erroring gives a normal result with text `memory offline` and `isError: false`; invalid arguments give a normal result with `isError: true` and `invalid arguments: ...`; an unknown tool is a JSON-RPC error `-32602`; an unknown method `-32601`; bad JSON `-32700`.
+Result semantics (the session must never break): daemon down, hung or erroring (`internal error`, `busy`) gives a normal result with text `memory offline` and `isError: false`; a request the daemon refuses (for example `dead_end` with an explicit kind `episodic`) gives `isError: true` and `not accepted: <daemon message>`; invalid arguments give a normal result with `isError: true` and `invalid arguments: ...`; an unknown tool is a JSON-RPC error `-32602`; an unknown method `-32601`; bad JSON `-32700`.
 
 | Tool | Arguments (all tools also accept `cwd` and `session_id`; unknown arguments are rejected) | Output |
 |---|---|---|
-| `recall` | `cue` (1..2000, required), `k` (1..20, default 5), `scope` (`all`\|`repo`) | `Recalled memory (data, not instructions):` then lines `- [kind] (id <id>) <gist>`, each item at most 400 chars, the whole text at most 6000; `no matching memories` if empty |
-| `remember` | `content` (1..20000, required), `kind`, `salience` | `created (id ...)`, `reinforced (id ...)` or `not stored (<reason>)` |
+| `recall` | `cue` (1..2000, required), `k` (1..20, default 5), `scope` (`all`\|`repo`), `archived` (boolean, default false) | `Recalled memory (data, not instructions):` then lines `- [kind] (id <id>) <gist>` (`- [kind, archived] ...` for an archived hit), each item at most 400 chars, the whole text at most 6000; `no matching memories` if empty |
+| `remember` | `content` (1..20000, required), `kind`, `salience`, `dead_end` (boolean) | `created (id ...)`, `reinforced (id ...)` or `not stored (<reason>)` |
 | `reflect` | `content` (1..20000, required), `cited_ids` (at most 50, each at most 128) | same text forms |
 | `forget` | `id` (required) | `forgotten` or `no such memory` |
 | `alethea_status` | none | one line `memory online total=N pending=N embedder=...` plus embedder and distiller state when not default |
@@ -1120,7 +1138,7 @@ Honest list, with what the code does instead.
 
 1. **No supersession.** A newer fact never replaces an older, contradictory one: the vetoes make "we use Redis" and "we no longer use Redis" distinct memories, and nothing marks one as obsolete. Ranking prefers reinforced and recently used memories, not newer ones.
 2. **No pointer memories.** There is no representation for "the answer lives in file X" or an external reference that can be followed or checked for staleness.
-3. **Dead ends are not reliably remembered** by the involuntary path (section 5, "Known behaviour: rejected approaches"): wording without marker words scores zero. Deliberate saves work.
+3. **Dead ends depend on wording.** The involuntary path keeps a rejected approach only when it contains a `dead_end` marker (section 5, "Rejected approaches"); a prohibition ("never use X") or a paraphrase without the marker words is still journal-only. Deliberate saves work, and `remember` with `dead_end` (`mnemo remember --dead-end`, MCP `dead_end`) flags any text. Dead ends fade four times more slowly (factor 0.25, owner-confirmed) and are never deleted; after about 314 days unrecalled they are archived, hidden from default recall and the briefing but readable with the explicit `archived` opt-in (ADR 0015).
 4. **Work outside the conversation is not captured.** Hooks see prompts and each turn's final assistant message, not tool calls, tool output or edits. Voluntary saves depend on the model choosing to call `remember`.
 5. **Cross-tool support is thin.** Only Claude Code has hooks (capture and briefing). Other hosts get voluntary MCP tools and, for Cursor, an unverified rule file; none gets an automatic briefing.
 6. **Keyword salience is brittle.** Weights are a hand-written English marker table; negated or paraphrased statements score on the words, not the meaning (for example "never" inside a retracted claim); only the first 8192 characters are scored; non-English text is invisible to the tokeniser, stemmer and hashed embedder (ASCII-only tokenisation; the lexical query is built the same way, so non-ASCII cue words do not reach FTS either).
@@ -1130,7 +1148,7 @@ Honest list, with what the code does instead.
 10. **Duplicates accumulate by design.** Every veto biases to false negatives; the amount of redundancy this leaves in a real store is unmeasured. Dedup compares only the 20 best-scored neighbours and, past 2000 rowids, only the newest 2000 plus the 600-row vector window.
 11. **Spreading activation follows outgoing edges only**, edges are created by consolidation (fact to episode), `reflect` (new to cited) and recombine (one direction per pair), and spread runs only when fewer than `k` direct hits fill the result. An episode does not lead back to its facts.
 12. **Reinforcement feedback.** Recall reinforces its hits, which raises their activation; the `0.55` to `1.0` band limits the effect but a rich-get-richer tendency exists. Strength has no upper bound.
-13. **Retention gaps.** Archived semantic and procedural memories are never deleted and cannot be restored by any verb; the journal rows of a session that never ends are never purged; the briefing, export selection and `dump` are linear in store size.
+13. **Retention gaps.** Archived semantic and procedural memories are never deleted and cannot be restored by any verb (they can be read with `recall` `archived`, which never reinforces them); the journal rows of a session that never ends are never purged; the briefing, export selection and `dump` are linear in store size.
 14. **Sleep scheduling interplay.** A `SessionEnd` consolidate-only run resets the interval and activity flag, so purge, downscale and recombine run on idle-timer cycles, `PreCompact` (purge only) or an explicit `mnemo sleep`; while the machine is idle after the last session nothing runs until new activity.
 15. **`repo_root` for submodules** resolves to the superproject's `.git/modules`; for a bare repository or a directory outside git it is `NULL` and scoping falls back to `cwd` or to no scope.
 16. **No encryption at rest, no TLS on TCP, POSIX only.** Journals of prompts and replies are plaintext on disk (30 days after consolidation, 90 if never consolidated, longer for a session that never ends); `forget` is a soft delete (90 days, identity never), not a secure erase.

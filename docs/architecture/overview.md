@@ -67,7 +67,7 @@ Automatic (Claude Code hooks):
 2. The daemon redacts the text, caps it (256 KiB per turn) and appends it to the `journal`.
 3. If the turn scores as durable (a decision, a correction, a cause, a constraint), it also goes through `encode()` and may become a long-term memory at once. Otherwise it waits for the sleep cycle.
 
-Durability is judged by keyword markers, so a turn that is important but phrased without them (for example a plain "rejected approach, too complex") scores zero and only stays in the journal until it is purged. Work outside a hooked Claude Code session is not captured at all. Both are covered by a deliberate `remember`, below.
+Durability is judged by keyword markers, so a turn that is important but phrased without them (for example "that route was a mistake" or a plain "never use SQLite for the queue") scores zero and only stays in the journal until it is purged. (Rejections worded with words such as "rejected approach", "ruled out", "dead end" or "did not work" are recognised and kept as long-lived dead ends.) Work outside a hooked Claude Code session is not captured at all. Both are covered by a deliberate `remember`, below.
 
 Deliberate (`remember` or `reflect`, via MCP or `mnemo`):
 
@@ -137,7 +137,7 @@ All thresholds and timings are specified in [technical-details: sleep cycle](tec
 The design is coherent but young. Things a careful reader should weigh before relying on it:
 
 - It has no notion of a fact being replaced: a changed decision is stored next to the old one, not marked as superseded.
-- It does not store "where to find things" pointers, and it does not reliably keep dead ends: keyword-based salience scores a plain "rejected approach" note at zero, so only a deliberate `remember` keeps it.
+- It does not store "where to find things" pointers, and it keeps a dead end automatically only when the wording carries a rejection keyword; other wording needs `mnemo remember --dead-end`. Archived memories are hidden from normal recall, but `recall` with `archived` reads them without reviving them.
 - Only Claude Code has automatic capture, and work done outside a hooked session leaves nothing unless saved by hand. Other hosts are MCP-only; none of this has run against a live host.
 - Default recall is lexical plus a hashed n-gram vector, not a learned model; the recall figures come from a synthetic corpus; token savings against reading documents are unmeasured; every review so far was by AI agents.
 

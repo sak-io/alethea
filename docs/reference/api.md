@@ -34,6 +34,8 @@ Parameter validation failures are `{"ok": false, "error": "<message>"}` with one
 
 Common optional scope parameters on write/recall/briefing verbs: `cwd` (string, max 4096), `repo_root` (string, max 4096; when absent it is derived from `cwd`), `session_id` (string, max 4096 on `observe`/`remember`/`reflect`; 256 on `session_end`).
 
+Version note: a daemon older than ADR 0015 ignores the `archived` (`recall`) and `dead_end` (`remember`) parameters without an error, so a newer client (CLI, MCP server) talking to an older daemon silently loses them. Upgrade the package and restart the daemon together.
+
 ### Memory object
 
 Returned by `recall` and `dump`: `id, kind, content, gist, keywords, salience, strength, access_count, created_at, last_access, status, session_id, cwd, repo_root, embedder_id, meta`; `recall` adds `score` and `via`. `kind` is `episodic|semantic|procedural|identity`; `status` is `active|archived|suppressed`.
@@ -43,11 +45,11 @@ Returned by `recall` and `dump`: `id, kind, content, gist, keywords, salience, s
 | Verb | Parameters | Success reply | Verb-specific errors |
 |---|---|---|---|
 | `ping` | none | `{ok, pong: true}` | none. Not counted as activity. |
-| `remember` | `content` (required, max 200000 chars); `kind` (one of the four kinds; inferred if omitted); `salience` (0..1); `meta` (object); scope | `{ok, status, ...}` where `status` is `created` (`id, kind, salience`), `reinforced` (`id, similarity`: merged into an existing memory) or `rejected` (`reason`: `empty`, `trivial`, `low_salience`). May carry `dedup_window_capped`. | `unknown kind`; `meta must be an object` |
+| `remember` | `content` (required, max 200000 chars); `kind` (one of the four kinds; inferred if omitted); `salience` (0..1); `meta` (object); `dead_end` (boolean, default false: mark a rejected approach, ADR 0015; kind omitted or inferred episodic/identity becomes `semantic`; on a merge the flag is set on the existing memory); scope | `{ok, status, ...}` where `status` is `created` (`id, kind, salience`), `reinforced` (`id, similarity, kind`: merged into an existing memory; `kind` is the kind it has now, which an explicit `dead_end` can change from `episodic` to `semantic`) or `rejected` (`reason`: `empty`, `trivial`, `low_salience`). May carry `dedup_window_capped`, and `dead_end` (true, or false when an identity memory was the merge target) when `dead_end` was sent. | `unknown kind`; `meta must be an object`; `dead_end must be a boolean`; `dead_end needs kind semantic or procedural` (an explicit `episodic` or `identity` kind) |
 | `reflect` | `content` (required); `cited_ids` (list of at most 50 id strings, each max 128); scope | same shape as `remember` | `cited_ids must be a list of at most 50 id strings` |
 | `observe` | `content` (required); `role` (string, max 64); scope | `{ok, journal_id, promoted}`. `journal_id` null when nothing was journalled; `promoted` is the `encode` result dict (`status`, `id`, ...) when the turn was durable enough to be promoted to a memory directly, else null. | none |
-| `recall` | `cue` (max 4096; `query` is accepted as an alias); `k` (1..50, default 8); `scope` (`all` default, `repo`); `reinforce` (boolean, default true); `cwd`/`repo_root` | `{ok, results: [memory...]}`. An empty list is a normal answer (relevance floors: nothing returned for off-topic cues). | `scope must be one of: all, repo` |
-| `briefing` | scope | `{ok, text, count}`: plain list of the strongest memories for this repo, not the model-written ones until reinforced | none |
+| `recall` | `cue` (max 4096; `query` is accepted as an alias); `k` (1..50, default 8); `scope` (`all` default, `repo`); `reinforce` (boolean, default true); `archived` (boolean, default false: also search archived memories, never forgotten ones; archived hits have `status` `archived` and are never reinforced); `cwd`/`repo_root` | `{ok, results: [memory...]}`. An empty list is a normal answer (relevance floors: nothing returned for off-topic cues). | `scope must be one of: all, repo`; `archived must be a boolean` |
+| `briefing` | scope | `{ok, text, count}`: plain list of the strongest memories for this repo (lines labelled `[identity]`, `[fact]`, `[tried]` for rejected approaches, `[episode]`), not the model-written ones until reinforced | none |
 | `forget` | `id` (required, max 128) | `{ok, forgotten: true}`. The memory is suppressed, not deleted; the sleep cycle hard-deletes suppressed rows after 90 days, except `identity` memories, which are never purged. | `not found` |
 | `sleep` | `deep` (boolean, default true); `consolidate_only` (boolean, default false); `budget_s` (0.1..3600, default 120) | `{ok, deep, consolidate_only, stopped, stages: {...}, errors: {...}, ms}` or `{ok, skipped: "already running"}` (single flight). `stages` holds `consolidate`, optionally `distill_api`, then (unless `consolidate_only`) `purge` and, when `deep`, `downscale` and `recombine`. A failing stage is recorded under `errors` and later stages still run. | none |
 | `session_end` | `session_id` (required, max 256); `wait` (boolean, default false) | `{ok, scheduled: true}` (consolidation runs on a background thread) or, with `wait`, `{ok, consolidated: true}` | none |
@@ -70,7 +72,8 @@ Result semantics (the session must never break):
 
 | Situation | Result |
 |---|---|
-| daemon down, hung or erroring | normal result, `isError: false`, text `memory offline` |
+| daemon down, hung or erroring (`internal error`, `busy`) | normal result, `isError: false`, text `memory offline` |
+| daemon refuses the request (a bad parameter, for example `dead_end` with kind `episodic`) | `isError: true`, text `not accepted: <the daemon's message>` (`recall`, `remember`, `reflect`) |
 | invalid arguments (unknown/missing argument, wrong type, over a limit) | normal result, `isError: true`, text `invalid arguments: ...` |
 | unknown tool name | JSON-RPC error `-32602` |
 | unknown method | JSON-RPC error `-32601`; malformed request `-32600`; bad JSON `-32700` |
@@ -79,8 +82,8 @@ All tools also accept optional `cwd` (string, max 4096) and `session_id` (string
 
 | Tool | Arguments | Behaviour |
 |---|---|---|
-| `recall` | `cue` (1..2000 chars, required); `k` (1..20, default 5); `scope` (`all`/`repo`) | daemon `recall`; list of `- [kind] (id <id>) <gist>`, each item max 400 chars, total max 6000; `no matching memories` if empty |
-| `remember` | `content` (1..20000, required); `kind`; `salience` (0..1) | daemon `remember`; text `created (id ...)`, `reinforced (id ...)` or `not stored (<reason>)` |
+| `recall` | `cue` (1..2000 chars, required); `k` (1..20, default 5); `scope` (`all`/`repo`); `archived` (boolean, default false) | daemon `recall`; list of `- [kind] (id <id>) <gist>` (`- [kind, archived] ...` for an archived hit), each item max 400 chars, total max 6000; `no matching memories` if empty |
+| `remember` | `content` (1..20000, required); `kind`; `salience` (0..1); `dead_end` (boolean, default false) | daemon `remember`; text `created (id ...)`, `reinforced (id ...)` or `not stored (<reason>)` |
 | `reflect` | `content` (1..20000, required); `cited_ids` (at most 50 strings, each max 128) | daemon `reflect`; same text forms |
 | `forget` | `id` (required) | `forgotten` or `no such memory` |
 | `alethea_status` | none | one line: `memory online total=N pending=N embedder=...` plus embedder/distiller state when not default |
@@ -109,8 +112,8 @@ There is no briefing tool: the briefing is injected by the Claude Code SessionSt
 |---|---|---|
 | `status` | daemon pid/uptime, embedder, dedup window, last sleep, counts, re-embed and distiller state | offline: `daemon: down`, exit 0 (3 strict) |
 | `up [--timeout S]` | start the daemon if needed (default wait 5 s) | autostart has a 10 s cooldown, so a second `up` right after a stop can fail; not available in TCP/container mode (`ALETHEA_PORT`/`ALETHEA_CONTAINER`). Failure: "daemon did not come up", exit 0 (3 strict) |
-| `remember CONTENT [--kind K] [--salience 0..1]` | store; prints the memory id | max 200000 chars |
-| `recall CUE [-k N] [--scope all\|repo] [--no-reinforce]` | one line per hit: `id  [kind]  gist` | max 4096 chars |
+| `remember CONTENT [--kind K] [--salience 0..1] [--dead-end]` | store; prints the memory id | max 200000 chars; `--dead-end` marks a rejected approach (ADR 0015) and with `--kind episodic` or `identity` exits 2 |
+| `recall CUE [-k N] [--scope all\|repo] [--no-reinforce] [--archived]` | one line per hit: `id  [kind]  gist` (`[kind archived]` for an archived hit) | max 4096 chars; `--archived` also searches archived memories and never reinforces them |
 | `forget ID` | suppress a memory; refreshes existing export files | exit 1 with `not found` |
 | `dump [--kind K] [--status S] [--limit N] [--offset N]` | list memories | |
 | `sleep [--quick]` | run a consolidation cycle now (`--quick`: no downscale/recombine) | refreshes existing export files |

@@ -215,7 +215,8 @@ def durability(text):
     if not text or not text.strip():
         return 0.0
     text = text[:markers.MAX_CHARS]
-    signals = [markers.IDENTITY, markers.DECISION, markers.QUANTITY, markers.CAUSAL, markers.RULE]
+    signals = [markers.IDENTITY, markers.DECISION, markers.QUANTITY, markers.CAUSAL, markers.RULE,
+               markers.DEAD_END]
     n = sum(1 for rx in signals if rx.search(text))
     content = 0.0
     if n:
@@ -230,7 +231,7 @@ def classify(text):
         return "identity"
     if markers.CLASS_PROCEDURAL.search(t):
         return "procedural"
-    if markers.CLASS_SEMANTIC.search(t):
+    if markers.CLASS_SEMANTIC.search(t) or markers.DEAD_END.search(t):
         return "semantic"
     return "episodic"
 
@@ -383,7 +384,7 @@ def _best_duplicate(cortex, content, embedder_id, vec=None):
 
 def encode(cortex, content, kind=None, salience=None, force=False, deliberate=False,
            session_id=None, cwd=None, repo_root=None, meta=None,
-           embedder_id=None, embedded=None, reinforce=True):
+           embedder_id=None, embedded=None, reinforce=True, dead_end=False):
     """The encode gate. Returns {"status": "created"|"reinforced"|"rejected", ...}.
 
     Content, gist, keywords and meta are redacted before anything is stored. `embedded` is
@@ -402,11 +403,18 @@ def encode(cortex, content, kind=None, salience=None, force=False, deliberate=Fa
         embedder_id, (vec,) = embedded[0], embedded[1][:1]
     else:
         embedder_id, (vec,) = vectorize.embed_batch([content], embedder_id)
+    if dead_end and kind in ("episodic", "identity"):
+        raise ValueError("dead_end needs kind semantic or procedural")
     best, dup = _best_duplicate(cortex, content, embedder_id, vec)
     if dup is not None and best >= threshold(embedder_id):
+        flagged = _flag_dead_end(cortex, dup) if dead_end else False
+        kind_now = "semantic" if flagged and dup["kind"] == "episodic" else dup["kind"]
         if reinforce:  # False: report the merge target but leave it untouched (T27 distiller)
             cortex.reinforce(dup["id"], REINFORCE_STEP)
-        return {"status": "reinforced", "id": dup["id"], "similarity": best}
+        res = {"status": "reinforced", "id": dup["id"], "similarity": best, "kind": kind_now}
+        if dead_end:
+            res["dead_end"] = flagged
+        return res
     surprise = max(0.0, min(1.0, 1.0 - best))
     explicit = salience is not None
     affect = max(0.0, min(1.0, float(salience))) if explicit else amygdala(content)
@@ -414,6 +422,8 @@ def encode(cortex, content, kind=None, salience=None, force=False, deliberate=Fa
     if explicit:
         effective = max(effective, affect * 0.9)
     kind = kind or classify(content)
+    if dead_end and kind in ("episodic", "identity"):
+        kind = "semantic"  # an inferred kind is coerced; an explicit one was rejected above
     if kind == "identity":
         effective = max(effective, IDENTITY_FLOOR)
     if deliberate:
@@ -423,6 +433,8 @@ def encode(cortex, content, kind=None, salience=None, force=False, deliberate=Fa
         return {"status": "rejected", "reason": "low_salience", "salience": effective}
     session_id, cwd, repo_root = _r(session_id), _r(cwd), _r(repo_root)
     meta = _redact_meta(meta or {})
+    if dead_end or is_dead_end(content, kind):
+        meta["dead_end"] = True  # slower downscale, never pruned, own briefing section (ADR 0015)
     if deliberate:
         meta["deliberate"] = True  # confidence floor for export-rules (R25)
     window = dedup_fts_window()
@@ -435,9 +447,36 @@ def encode(cortex, content, kind=None, salience=None, force=False, deliberate=Fa
         vector=vec, embedder_id=embedder_id,
         meta=meta)
     res = {"status": "created", "id": mid, "kind": kind, "salience": effective}
+    if dead_end:
+        res["dead_end"] = True
     if capped:
         res["dedup_window_capped"] = window
     return res
+
+
+def _flag_dead_end(cortex, mem):
+    """Explicit beats inferred: mark an existing memory a dead end (ADR 0015). An episodic memory
+    becomes semantic (as a fresh dead-end write would be); identity is left alone. Returns True
+    when the memory is (now) flagged."""
+    if mem["kind"] == "identity":
+        return False
+    meta = dict(mem.get("meta") or {})
+    fields = {}
+    if meta.get("dead_end") is not True:
+        meta["dead_end"] = True
+        fields["meta"] = meta
+    if mem["kind"] == "episodic":
+        fields["kind"] = "semantic"
+    if fields:
+        cortex.update(mem["id"], **fields)
+    return True
+
+
+def is_dead_end(content, kind):
+    """True for a stored rejected approach / dead end: negative-knowledge wording in a
+    semantic or procedural memory. Episode summaries (episodic) and identity never qualify."""
+    return kind in ("semantic", "procedural") and bool(
+        markers.DEAD_END.search((content or "")[:markers.MAX_CHARS]))
 
 
 def withheld(mem):

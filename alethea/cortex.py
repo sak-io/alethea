@@ -23,6 +23,9 @@ MIN_STRENGTH = 1e-3
 DOWNSCALE_FACTOR = 0.93
 # Downscale periods per day, per kind (ADR 0003 item 4: d_kind/0.5). Uniform option: all 1.0.
 DOWNSCALE_RATE = {"episodic": 1.0, "semantic": 0.4, "procedural": 0.2, "identity": 0.0}
+# Dead ends (meta.dead_end, ADR 0015) shrink at this fraction of their kind's rate. Confirmed by
+# the owner on 2026-12-21 (decay constants are an owner decision, ADR 0003).
+DEAD_END_RATE_FACTOR = 0.25
 UNIFORM_RATE = {"episodic": 1.0, "semantic": 1.0, "procedural": 1.0, "identity": 0.0}
 RECENCY_WEIGHT = 0.3
 RECENCY_TAU_DAYS = 7.0
@@ -34,6 +37,18 @@ def _finite(x, default):
     except (TypeError, ValueError):
         return default
     return x if math.isfinite(x) else default
+
+
+def is_dead_end(mem):
+    """True when a memory dict carries the dead-end flag (meta.dead_end is exactly True)."""
+    meta = mem.get("meta") if isinstance(mem, dict) else None
+    return isinstance(meta, dict) and meta.get("dead_end") is True
+
+
+def downscale_rate(mem):
+    """Downscale periods per day for a memory dict: the kind's rate, slowed for dead ends."""
+    rate = DOWNSCALE_RATE.get(mem["kind"], 1.0)
+    return rate * DEAD_END_RATE_FACTOR if is_dead_end(mem) else rate
 
 
 def base_activation(kind, strength, salience, age_days, since_access_days=None):

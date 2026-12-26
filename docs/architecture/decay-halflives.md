@@ -11,4 +11,11 @@ Recency term: `0.3*exp(-days_since_last_access/7)` (0.3 at day 0, ~0.11 at day 7
 | procedural | 0.1 | 41/35/47 | 192/160/224 | 0.2 |
 | identity | 0.0 | never/never/never | never/never/never | 0.0 |
 
+Dead ends (`meta.dead_end`, ADR 0015) shrink at `DEAD_END_RATE_FACTOR` = 0.25 of their kind's rate (owner-confirmed, 2026-12-21):
+
+| kind | per-kind rate/day | days to archive (s=.5/.2/.8) |
+|---|---|---|
+| semantic dead end | 0.1 | 314/254/375 |
+| procedural dead end | 0.05 | 730/603/858 |
+
 Shipped default: per-kind (`DOWNSCALE_RATE`, ADR 0003 item 4, owner approved).

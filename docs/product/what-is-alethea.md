@@ -53,7 +53,7 @@ There are two doors.
 
 **Automatic.** With the Claude Code hooks installed, every prompt and every final reply is written to the journal. Most of it stays there until the next sleep cycle. A turn that looks durable (a decision, a correction, a cause) is promoted to a long-term memory immediately.
 
-**Deliberate.** The agent or you calls `remember` or `reflect`. Deliberate writes skip the "is this chatter?" check and get a higher floor, so they are kept. This is also the only way to record work done outside a hooked Claude Code session, and the reliable way to keep a rejected approach.
+**Deliberate.** The agent or you calls `remember` or `reflect`. Deliberate writes skip the "is this chatter?" check and get a higher floor, so they are kept. This is also the only way to record work done outside a hooked Claude Code session, and the way to keep a rejected approach that is worded without a rejection keyword.
 
 Every candidate memory passes the same gate, called `encode()`:
 
@@ -94,7 +94,7 @@ Or, deliberately and without hooks:
 mnemo remember "We decided to use PostgreSQL for the billing service"
 ```
 
-**Thursday.** You ask a new session to add an invoices table. At session start the hook injects a short briefing: who you are first, then the strongest decisions and procedures, then a few recent episodes from this repository. The agent sees the PostgreSQL decision without being told.
+**Thursday.** You ask a new session to add an invoices table. At session start the hook injects a short briefing: who you are first, then the strongest decisions and procedures, then up to three approaches already tried and rejected, then a few recent episodes from this repository. The agent sees the PostgreSQL decision without being told.
 
 **Later.** The agent wonders about a past outage and calls `recall` with a question. Matching memories come back, ranked by how well they match and how strongly they are held; each one returned is strengthened. Relevance floors are designed so that a question unrelated to anything stored returns nothing rather than a weak guess (0 of 19 off-topic cues in the test corpus returned a memory).
 
@@ -141,7 +141,7 @@ Known gaps in what it does today:
 
 - **No supersession.** If a decision changes, the new fact is stored next to the old one; the old one is not marked as replaced.
 - **No pointer memories** ("where to find things").
-- **Dead ends are not reliably remembered.** Automatic capture scores text by keywords, so "Rejected approach: websockets for sync. Too complex." scores zero and stays only in the journal until it is purged. Saving it deliberately with `mnemo remember` works.
+- **Dead ends depend on wording.** Automatic capture recognises rejections by keywords ("rejected approach", "ruled out", "dead end", "did not work", "decided against", "gave up on", and similar). A recognised dead end is kept as a semantic memory, fades four times more slowly, is never deleted and appears in an "already tried" section of the session briefing. A rejection worded without those keywords, or a plain prohibition such as "never use SQLite for the queue", stays only in the journal until it is purged; `mnemo remember --dead-end` keeps it whatever the wording. After about ten months unrecalled a dead end is archived, hidden from normal recall and the briefing but never deleted; `mnemo recall --archived` finds it on request.
 - **Work outside a hooked session is not captured.** Only `mnemo remember` by hand records it.
 - **Cross-tool memory is a design.** Only Claude Code has automatic capture; Cursor gets MCP registration only; Codex, Gemini CLI and Grok are MCP-only; none has been verified live.
 - **Token savings are unmeasured**, and the recall numbers above come from a synthetic corpus.

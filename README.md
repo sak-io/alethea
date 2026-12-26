@@ -20,7 +20,7 @@ Pre-release: not on PyPI. The engine, daemon, client, MCP server, `mnemo` CLI, C
 
 - Only Claude Code has automatic capture, and no live Claude Code or Cursor session has been run; Cursor is MCP registration only and Codex, Gemini CLI and Grok are MCP-only. Cross-tool memory is a design, not something verified end to end.
 - Work done outside a hooked session is not captured unless you run `mnemo remember` by hand.
-- A changed fact is not marked as replaced, there are no "where to find things" pointers, and dead ends are not reliably remembered unless saved deliberately.
+- A changed fact is not marked as replaced, there are no "where to find things" pointers, and a rejected approach is kept automatically only when it is worded with words like "rejected", "ruled out" or "did not work" (otherwise save it with `mnemo remember --dead-end`).
 - Token savings compared with re-reading documents are unmeasured, and recall numbers come from a synthetic corpus. Recall uses a hashed n-gram embedder by default, so paraphrases sharing no words with a memory can miss.
 - Not verified: a real embedding model or provider, `docker compose`, macOS. Every review so far was done by AI agents.
 

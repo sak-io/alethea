@@ -16,7 +16,7 @@ import time
 from alethea import encode, vectorize
 from alethea.config import DOWNSCALE_INTERVAL_S
 from alethea.cortex import (ARCHIVE_ACTIVATION, DAY_S, DOWNSCALE_FACTOR,
-                           DOWNSCALE_RATE, MIN_STRENGTH)
+                           MIN_STRENGTH, downscale_rate)
 
 MAX_PERIOD_DAYS = 14.0
 PRUNE_AFTER_DAYS = 45.0
@@ -79,7 +79,7 @@ def downscale(cortex, now=None, lock=None):
                 if m is None or m["kind"] == "identity" or m["status"] != "active":
                     continue
                 if days > 0:
-                    factor = DOWNSCALE_FACTOR ** (days * DOWNSCALE_RATE.get(m["kind"], 1.0))
+                    factor = DOWNSCALE_FACTOR ** (days * downscale_rate(m))
                     m["strength"] = max(MIN_STRENGTH, m["strength"] * factor)
                     cortex.db.execute("UPDATE memories SET strength=? WHERE id=?",
                                       (m["strength"], mid))
@@ -114,6 +114,8 @@ def _prune(cortex, now):
         if not isinstance(meta, dict):
             meta = {}
         if r["status"] == "archived":
+            if meta.get("dead_end") is True:
+                continue  # a rejected approach is archived (hidden), never deleted (ADR 0015)
             if r["kind"] != "episodic" or r["access_count"] > 1:
                 continue  # zero-access = never reinforced beyond creation
             limit, key = PRUNE_AFTER_DAYS, "archived_at"
