@@ -122,7 +122,7 @@ There is no briefing tool: the briefing is injected by the Claude Code SessionSt
 | `uninstall claude-code [--scope ...] [--dry-run]` | remove only Alethea's hook entries | |
 | `install cursor [--scope user\|project] [--dry-run] [--status]` | register the MCP server in `mcp.json` (+ rule file with `--scope project`) | no hooks |
 | `uninstall cursor [--scope ...] [--dry-run]` | remove only what Alethea wrote | |
-| `install --print mcp [--format json\|toml]` | print an MCP-only snippet for Codex, Gemini CLI, Grok and others; writes nothing | the host-specific note goes to stderr |
+| `install --print mcp [--format json\|toml]` | print an MCP-only snippet for Codex, Gemini CLI, Grok and others; writes nothing | Only `install` accepts `--print`. The host-specific note goes to stderr. |
 | `reembed [--dry-run] [--yes] [--status] [--cancel] [--batch N] [--include-identity]` | re-embed stored vectors under the configured embedder | only a remote target (`openai:`) needs `--yes`; `--dry-run`, `--status`, `--cancel` and `--yes` are mutually exclusive (exit 2) |
 
 ## 4. Other entry points
