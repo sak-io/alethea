@@ -257,6 +257,14 @@ class Usage(unittest.TestCase):
         self.assertEqual(r.returncode, 0)
         self.assertIn("exit codes", r.stdout)
 
+    def test_only_install_help_mentions_print_mcp(self):
+        install = run("/nonexistent-alethea-home", "install", "--help")
+        uninstall = run("/nonexistent-alethea-home", "uninstall", "--help")
+        self.assertEqual(install.returncode, 0, install.stderr)
+        self.assertEqual(uninstall.returncode, 0, uninstall.stderr)
+        self.assertIn("install --print mcp", install.stdout)
+        self.assertNotIn("--print", uninstall.stdout)
+
     def test_reembed_offline_is_fail_soft(self):
         r = run("/nonexistent-alethea-home", "reembed", "--dry-run")
         self.assertEqual(r.returncode, 0)

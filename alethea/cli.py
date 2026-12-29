@@ -99,9 +99,12 @@ def build_parser():
     s.add_argument("--target", choices=["all", "claude", "cursor"], default="all")
     s.add_argument("--if-changed", action="store_true",
                    help="only refresh existing Alethea-owned files; create nothing, quiet")
-    for name, verb in (("install", "install"), ("uninstall", "remove")):
-        s = add(name, "%s Alethea for a host: claude-code (hooks) or cursor (MCP + rule); "
-                      "`install --print mcp` prints an MCP-only snippet for other hosts" % verb)
+    for name, description in (
+        ("install", "install Alethea for a host: claude-code (hooks) or cursor (MCP + rule); "
+                    "`install --print mcp` prints an MCP-only snippet for other hosts"),
+        ("uninstall", "remove Alethea's entries for claude-code or cursor"),
+    ):
+        s = add(name, description)
         s.add_argument("host", nargs="?" if name == "install" else None,
                        choices=["claude-code", "cursor"])
         s.add_argument("--scope", choices=["user", "local", "project"], default=None,
